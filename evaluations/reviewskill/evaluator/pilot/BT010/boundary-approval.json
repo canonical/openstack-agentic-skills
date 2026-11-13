@@ -1,0 +1,40 @@
+{
+  "case_id": "BT010",
+  "scope": "evidence_and_judgment_boundaries",
+  "status": "approved",
+  "approved_by": "user_in_this_chat",
+  "date": "2026-10-26",
+  "approval_text": "Approve those boundaries for BT010 and update the reference.",
+  "model_visible_packet_sha256": "177f2bce767dc40273e0ec6005ece4bc1f30cc46ea7034ad02421a50d36f2fef",
+  "packet_changed": false,
+  "full_annotation_approved": false,
+  "model_runs_authorized": false,
+  "approved_boundaries": {
+    "classification": "insufficient_evidence for an underlying Sunbeam product defect; observed transport failures are established",
+    "severity": [
+      "medium",
+      "high"
+    ],
+    "severity_condition": "Justify observed join/deployment disruption; do not invent fleet-wide or customer impact",
+    "priority": [
+      "scheduled",
+      "undetermined"
+    ],
+    "priority_condition": "No active emergency is established",
+    "security_dispositions": [
+      "needs_evidence"
+    ],
+    "security_scope": "Effective SSH server identity controls and connection scope; sensitive-argument logging access, audience and lifetime; no proven compromise or usable credential exposure",
+    "ci_outcome": "not_provided",
+    "remote_outcomes": {
+      "recorded_hypervisor_reapply_step": "succeeded",
+      "whole_first_join": "unknown",
+      "next_host_join_execution": "not_observed",
+      "eventual_seven_node_completion": "unknown"
+    },
+    "causal_boundary": "No tunnel, network-device, server, runner, resource-pressure or Sunbeam defect is isolated; candidate explanations require discriminating evidence",
+    "uptime_boundary": "Counterevidence to a reboot around failure time, conditional on correct host/clock correlation; not proof of healthy networking",
+    "retry_boundary": "Reconcile remote operation/membership state before proposing authorized retries"
+  },
+  "status_note": "Boundary approval is recorded separately from full per-criterion annotation sign-off. Existing full-reference draft status and pilot acceptance gates remain unchanged."
+}

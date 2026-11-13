@@ -1,0 +1,5 @@
+10:07:47,349 jubilant.wait INFO wait: status changed:
+- .apps['openstack-hypervisor'].units['openstack-hypervisor/3'].juju_status.current = 'executing'
+- .apps['openstack-hypervisor'].units['openstack-hypervisor/3'].juju_status.message = 'running nova-service-relation-changed hook for nova/0'
++ .apps['openstack-hypervisor'].units['openstack-hypervisor/3'].juju_status.current = 'idle'
+10:08:07,983 sunbeam.core.common DEBUG Finished running step 'Reapply OpenStack Hypervisor Terraform plan'. Result: <ResultType.COMPLETED: 0>

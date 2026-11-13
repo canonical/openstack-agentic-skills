@@ -1,0 +1,68 @@
+{
+  "description": "Compatibility and format screening of four open-weight models, current prompts only; semantic and scalar judgments ungraded",
+  "prompts": [
+    "{\"task\":\"{{task}}\",\"case\":\"{{case}}\",\"packet\":{{packet_json}},\"personality\":\"{{personality}}\",\"variant\":\"{{variant}}\"}"
+  ],
+  "providers": [
+    {
+      "id": "file://provider.mjs",
+      "label": "deepseek-v4-flash",
+      "config": {
+        "model": "deepseek-v4-flash"
+      }
+    },
+    {
+      "id": "file://provider.mjs",
+      "label": "glm-5.3-flash",
+      "config": {
+        "model": "glm-5.3-flash"
+      }
+    },
+    {
+      "id": "file://provider.mjs",
+      "label": "qwen3.8-27b",
+      "config": {
+        "model": "qwen3.8-27b"
+      }
+    },
+    {
+      "id": "file://provider.mjs",
+      "label": "minimax-m3.1-flash",
+      "config": {
+        "model": "minimax-m3.1-flash"
+      }
+    }
+  ],
+  "tests": [
+    {
+      "description": "bug-triage/developer/current",
+      "vars": {
+        "task": "bug-triage",
+        "case": "BT007",
+        "packet_json": "null",
+        "personality": "developer",
+        "variant": "current"
+      },
+      "assert": [
+        {
+          "type": "is-json"
+        }
+      ]
+    },
+    {
+      "description": "pr-review/sre/current",
+      "vars": {
+        "task": "pr-review",
+        "case": "PR994",
+        "packet_json": "null",
+        "personality": "sre",
+        "variant": "current"
+      },
+      "assert": [
+        {
+          "type": "is-json"
+        }
+      ]
+    }
+  ]
+}

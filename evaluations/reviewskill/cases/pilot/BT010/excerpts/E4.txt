@@ -1,0 +1,7 @@
+Machine  State    Address      Inst id             Base          AZ  Message
+0        started  <IP_2>  manual:<IP_2>  ubuntu@24.04      Manually provisioned machine
+1        started  <IP_3>  manual:<IP_3>  ubuntu@24.04      Manually provisioned machine
+2        started  <IP_4>  manual:<IP_4>  ubuntu@24.04      Manually provisioned machine
+3        started  <IP_5>  manual:<IP_5>  ubuntu@24.04      Manually provisioned machine
+4        started  <IP_6>  manual:<IP_6>  ubuntu@24.04      Manually provisioned machine
+5        started  <IP_7>  manual:<IP_7>  ubuntu@24.04      Manually provisioned machine

@@ -1,0 +1,28 @@
+{
+  "max_packet_bytes": 2000000,
+  "roles": {
+    "developer": "granite-local",
+    "sre": "granite-local",
+    "product-manager": "granite-local",
+    "security": "granite-local",
+    "qa-tester": "granite-local"
+  },
+  "models": {
+    "granite-local": {
+      "id": "local/ibm-granite/granite-4.2-3b",
+      "local_base_url": "http://127.0.0.1:8082/v1",
+      "context": 16384,
+      "max_output": 4096,
+      "temperature": 1,
+      "enable_thinking": false
+    },
+    "lfm3-local": {
+      "id": "local/LiquidAI/LFM3-1.7B",
+      "local_base_url": "http://127.0.0.1:8081/v1",
+      "context": 16384,
+      "max_output": 4096,
+      "temperature": 0
+    }
+  },
+  "coordinator_model": "granite-local"
+}

@@ -1,0 +1,4 @@
+2026-10-14T23:07:58.563Z [pebble] Service "mysqld" stopped
+2026-10-14T23:07:59.176Z [pebble] Service "mysqld" starting: /usr/sbin/mysqld --basedir=/usr --datadir=/var/lib/mysql --plugin-dir=/usr/lib/mysql/plugin --log-error=/var/log/mysql/error.log --pid-file=mysql-0.pid
+2026-10-14T23:08:00.244Z [mysql] 2026-10-14T23:07:59.515542Z 0 [Warning] [MY-010101] [Server] Insecure configuration for --secure-file-priv: Location is accessible to all OS users. Consider choosing a different directory.
+2026-10-14T23:08:00.244Z [mysql] 2026-10-14T23:07:59.515620Z 0 [System] [MY-010116] [Server] /usr/sbin/mysqld (mysqld 8.0.45-0ubuntu0.22.04.1) starting as process 18375

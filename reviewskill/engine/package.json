@@ -1,0 +1,42 @@
+{
+  "name": "opencode-review-personalities",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "uv run --frozen python tools/build_plugin.py",
+    "prepack": "npm run build",
+    "test:plugin": "node --test ../../tests/reviewskill/plugin.test.mjs"
+  },
+  "description": "OpenCode plugin for evidence-bound PR reviews with shared reviewer personalities",
+  "exports": {
+    ".": "./plugin/index.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "files": [
+    "plugin/",
+    "personalities/",
+    "tasks/",
+    "schemas/assessment.schema.json",
+    "schemas/case.schema.json",
+    "runtime/schemas/",
+    "config/review.json",
+    "config/local.example.json",
+    "config/trusted-lan.example.json",
+    "tools/review_runner.py",
+    "tools/pr_evidence.py",
+    "tools/opencode_server.py",
+    "tools/evidence_version.py",
+    "tools/lifecycle.py",
+    ".opencode/skills/review-pr/SKILL.md",
+    "pyproject.toml",
+    "uv.lock",
+    "docs/plugin.md",
+    "docs/local-inference.md",
+    "tools/artifacts.py",
+    "tools/routing_policy.py",
+    "tools/assessment.py"
+  ]
+}

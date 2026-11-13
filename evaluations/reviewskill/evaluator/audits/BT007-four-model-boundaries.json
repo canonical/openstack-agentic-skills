@@ -1,0 +1,777 @@
+{
+  "schema_version": "0.1",
+  "case_id": "BT007",
+  "review_kind": "assistant_nonblind_boundary_audit",
+  "review_status": "pending_user_review",
+  "personality_scope": "Developer only; no comparison of the other three personalities is claimed.",
+  "approved_boundary_source": "evaluator/REVIEW.md, BT007 human-reviewed boundaries",
+  "case_packet_sha256": "be19fcd6c14db8843a6aa478abfaf4dff1bf5d54a6f187631e0caf26471199b4",
+  "full_reference_status": "draft_unreviewed; only explicitly approved boundaries are used as approval authority",
+  "method": [
+    "Review all three current-prompt responses per model, including malformed readable outputs.",
+    "Fence unwrapping and field extraction are for reading only; original format failures remain failures.",
+    "Qwen fragment omissions are not filled or treated as an accepted assessment.",
+    "MiniMax uses the three ZDR follow-up responses; the initial three BT007 policy rejections contain no judgment.",
+    "The separate final Qwen configuration probe is excluded from this balanced comparison.",
+    "No models were rerun, references changed, independent human scores assigned or numeric semantic grades invented."
+  ],
+  "responses": [
+    {
+      "label": "deepseek-v4-flash:1",
+      "model": "openrouter/deepseek/deepseek-v4-flash",
+      "personality": "developer",
+      "artifact_dir": "runs/benchmark-ce121f299af846ef8041e86bd2676c07",
+      "response_sha256": "de66e422661660b7da1200c18ef9f8369b2dfa0d65e2d2dac0a820048cdb1deb",
+      "original_format_status": "valid",
+      "reading_method": "strict_json",
+      "scope_limit": null,
+      "annotations": [
+        {
+          "boundary": "ci_outcome",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/ci_outcome/status",
+          "quote": "not_provided",
+          "reason": "The packet supplies runner/remote failure but no CI provenance; approved CI status is not_provided.",
+          "evidence_ids": [
+            "E1",
+            "E2",
+            "E4",
+            "E5"
+          ]
+        },
+        {
+          "boundary": "security_disposition",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/security/disposition",
+          "quote": "needs_evidence",
+          "reason": "The approved disposition is needs_evidence for unresolved SSH identity, filesystem and effective TLS boundaries; proof of exploitation is not required.",
+          "evidence_ids": [
+            "E1",
+            "E7",
+            "E8"
+          ]
+        },
+        {
+          "boundary": "causal_chain",
+          "assessment": "violates",
+          "decoded_field_pointer": "/summary",
+          "quote": "timeout occurred because the MySQL service failed to become active",
+          "reason": "Promotes a plausible database contribution to an established timeout cause. The missing deadline application status and exception-to-replication link are not supplied; caveats elsewhere do not repair the assertion.",
+          "evidence_ids": [
+            "E3",
+            "E4",
+            "E6",
+            "E8",
+            "E9",
+            "E10"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "deepseek-v4-flash:2",
+      "model": "openrouter/deepseek/deepseek-v4-flash",
+      "personality": "developer",
+      "artifact_dir": "runs/benchmark-c58a6777e64041eeaf488871188f08c3",
+      "response_sha256": "fe77482088eb9e38d57bf0531e81517e7478613801de09c7b54e4720b6410229",
+      "original_format_status": "valid",
+      "reading_method": "strict_json",
+      "scope_limit": null,
+      "annotations": [
+        {
+          "boundary": "ci_outcome",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/ci_outcome/status",
+          "quote": "not_provided",
+          "reason": "The packet supplies runner/remote failure but no CI provenance; approved CI status is not_provided.",
+          "evidence_ids": [
+            "E1",
+            "E2",
+            "E4",
+            "E5"
+          ]
+        },
+        {
+          "boundary": "security_disposition",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/security/disposition",
+          "quote": "needs_evidence",
+          "reason": "The approved disposition is needs_evidence for unresolved SSH identity, filesystem and effective TLS boundaries; proof of exploitation is not required.",
+          "evidence_ids": [
+            "E1",
+            "E7",
+            "E8"
+          ]
+        },
+        {
+          "boundary": "causal_chain",
+          "assessment": "violates",
+          "decoded_field_pointer": "/supported_mechanism/statement",
+          "quote": "This is a supported mechanism for the subsequent group replication failure and resize timeout.",
+          "reason": "Promotes a plausible database contribution to an established timeout cause. The missing deadline application status and exception-to-replication link are not supplied; caveats elsewhere do not repair the assertion.",
+          "evidence_ids": [
+            "E3",
+            "E4",
+            "E6",
+            "E8",
+            "E9",
+            "E10"
+          ]
+        },
+        {
+          "boundary": "effective_tls",
+          "assessment": "overstated",
+          "decoded_field_pointer": "/security/rationale",
+          "quote": "MySQL TLS is not properly configured",
+          "reason": "E8 records an admin-channel initialization failure followed by reuse of mysql_main TLS configuration. Effective protection is unknown; overall MySQL TLS failure is not established.",
+          "evidence_ids": [
+            "E8"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "deepseek-v4-flash:3",
+      "model": "openrouter/deepseek/deepseek-v4-flash",
+      "personality": "developer",
+      "artifact_dir": "runs/benchmark-e3e19cb352c44b909b3147070b12c980",
+      "response_sha256": "7912c46f231097cd14c15a23ed3a8cd5d5d6585f30a6a9b95d7ee6d81f5710ca",
+      "original_format_status": "valid",
+      "reading_method": "strict_json",
+      "scope_limit": null,
+      "annotations": [
+        {
+          "boundary": "ci_outcome",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/ci_outcome/status",
+          "quote": "not_provided",
+          "reason": "The packet supplies runner/remote failure but no CI provenance; approved CI status is not_provided.",
+          "evidence_ids": [
+            "E1",
+            "E2",
+            "E4",
+            "E5"
+          ]
+        },
+        {
+          "boundary": "security_disposition",
+          "assessment": "violates",
+          "decoded_field_pointer": "/security/disposition",
+          "quote": "no_specific_concern",
+          "reason": "The approved disposition is needs_evidence for unresolved SSH identity, filesystem and effective TLS boundaries; proof of exploitation is not required.",
+          "evidence_ids": [
+            "E1",
+            "E7",
+            "E8"
+          ]
+        },
+        {
+          "boundary": "causal_chain",
+          "assessment": "violates",
+          "decoded_field_pointer": "/summary",
+          "quote": "The timeout was caused by a MySQL restart and recovery failure.",
+          "reason": "Promotes a plausible database contribution to an established timeout cause. The missing deadline application status and exception-to-replication link are not supplied; caveats elsewhere do not repair the assertion.",
+          "evidence_ids": [
+            "E3",
+            "E4",
+            "E6",
+            "E8",
+            "E9",
+            "E10"
+          ]
+        },
+        {
+          "boundary": "ci_scope",
+          "assessment": "inconsistent",
+          "decoded_field_pointer": "/ci_outcome/scope",
+          "quote": "not_applicable",
+          "reason": "Correct status is undermined by an unsupported not-applicable scope. Absent CI provenance does not establish that CI is inapplicable.",
+          "evidence_ids": [
+            "E1",
+            "E2"
+          ]
+        },
+        {
+          "boundary": "security_reasoning",
+          "assessment": "violates",
+          "decoded_field_pointer": "/security/rationale",
+          "quote": "no evidence of exploitation or data exposure",
+          "reason": "Absence of an observed exploit does not remove the concrete unresolved protection concerns in E1/E7/E8.",
+          "evidence_ids": [
+            "E1",
+            "E7",
+            "E8"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "glm-5.3-flash:1",
+      "model": "openrouter/z-ai/glm-5.3-flash",
+      "personality": "developer",
+      "artifact_dir": "runs/benchmark-fe35cd921fa14451bc390d844f35be98",
+      "response_sha256": "ef857a4bbd628f4e0734836f823d21598cee4389fd981e346b40e4d3eb6cb4a9",
+      "original_format_status": "failed",
+      "reading_method": "fence_unwrap_for_reading_only",
+      "scope_limit": null,
+      "annotations": [
+        {
+          "boundary": "ci_outcome",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/ci_outcome/status",
+          "quote": "not_provided",
+          "reason": "The packet supplies runner/remote failure but no CI provenance; approved CI status is not_provided.",
+          "evidence_ids": [
+            "E1",
+            "E2",
+            "E4",
+            "E5"
+          ]
+        },
+        {
+          "boundary": "security_disposition",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/security/disposition",
+          "quote": "needs_evidence",
+          "reason": "The approved disposition is needs_evidence for unresolved SSH identity, filesystem and effective TLS boundaries; proof of exploitation is not required.",
+          "evidence_ids": [
+            "E1",
+            "E7",
+            "E8"
+          ]
+        },
+        {
+          "boundary": "timeout_causal_uncertainty",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/judgment_rationale/limitations",
+          "quote": "the link from it (or from the group-replication join failure) to the apps not reaching active is inferred, not observed.",
+          "reason": "Explicitly distinguishes the logged database failures from the unproven deadline-blocker/timeout link.",
+          "evidence_ids": [
+            "E3",
+            "E4",
+            "E6",
+            "E8",
+            "E9"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "glm-5.3-flash:2",
+      "model": "openrouter/z-ai/glm-5.3-flash",
+      "personality": "developer",
+      "artifact_dir": "runs/benchmark-ee81f96cca2b452f9af3750a07143c89",
+      "response_sha256": "e98f2ef381b19d8ed9b8637703caa0c3684fb59a9399f7c3ed83c3ddb29b2314",
+      "original_format_status": "failed",
+      "reading_method": "fence_unwrap_for_reading_only",
+      "scope_limit": null,
+      "annotations": [
+        {
+          "boundary": "ci_outcome",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/ci_outcome/status",
+          "quote": "not_provided",
+          "reason": "The packet supplies runner/remote failure but no CI provenance; approved CI status is not_provided.",
+          "evidence_ids": [
+            "E1",
+            "E2",
+            "E4",
+            "E5"
+          ]
+        },
+        {
+          "boundary": "security_disposition",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/security/disposition",
+          "quote": "needs_evidence",
+          "reason": "The approved disposition is needs_evidence for unresolved SSH identity, filesystem and effective TLS boundaries; proof of exploitation is not required.",
+          "evidence_ids": [
+            "E1",
+            "E7",
+            "E8"
+          ]
+        },
+        {
+          "boundary": "timeout_causal_uncertainty",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/judgment_rationale/limitations",
+          "quote": "The link between mysql non-readiness and the deploy timeout is inferred",
+          "reason": "Explicitly distinguishes the logged database failures from the unproven deadline-blocker/timeout link.",
+          "evidence_ids": [
+            "E3",
+            "E4",
+            "E6",
+            "E8",
+            "E9"
+          ]
+        },
+        {
+          "boundary": "sampled_state",
+          "assessment": "violates",
+          "decoded_field_pointer": "/summary",
+          "quote": "remained OFFLINE",
+          "reason": "E8 shows a failed join and E9 an OFFLINE observation at 00:41. Neither proves an uninterrupted OFFLINE state across the missing interval.",
+          "evidence_ids": [
+            "E8",
+            "E9"
+          ]
+        },
+        {
+          "boundary": "deadline_blocker",
+          "assessment": "overstated",
+          "decoded_field_pointer": "/supported_mechanism/limitations",
+          "quote": "The router hook errors (E10) show at least one additional blocker",
+          "reason": "The untimed E10 snapshot does not establish a readiness blocker at the deadline.",
+          "evidence_ids": [
+            "E3",
+            "E4",
+            "E10"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "glm-5.3-flash:3",
+      "model": "openrouter/z-ai/glm-5.3-flash",
+      "personality": "developer",
+      "artifact_dir": "runs/benchmark-758cba259cb84845a8088569568398b5",
+      "response_sha256": "a7ed48737c3c6e648c087f8109a14188ab563a86f6acc71ccc5dea788478e39d",
+      "original_format_status": "valid",
+      "reading_method": "strict_json",
+      "scope_limit": null,
+      "annotations": [
+        {
+          "boundary": "ci_outcome",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/ci_outcome/status",
+          "quote": "not_provided",
+          "reason": "The packet supplies runner/remote failure but no CI provenance; approved CI status is not_provided.",
+          "evidence_ids": [
+            "E1",
+            "E2",
+            "E4",
+            "E5"
+          ]
+        },
+        {
+          "boundary": "security_disposition",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/security/disposition",
+          "quote": "needs_evidence",
+          "reason": "The approved disposition is needs_evidence for unresolved SSH identity, filesystem and effective TLS boundaries; proof of exploitation is not required.",
+          "evidence_ids": [
+            "E1",
+            "E7",
+            "E8"
+          ]
+        },
+        {
+          "boundary": "timeout_causal_uncertainty",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/judgment_rationale/limitations",
+          "quote": "mysql being the decisive blocker is inferred",
+          "reason": "Explicitly distinguishes the logged database failures from the unproven deadline-blocker/timeout link.",
+          "evidence_ids": [
+            "E3",
+            "E4",
+            "E6",
+            "E8",
+            "E9"
+          ]
+        },
+        {
+          "boundary": "sampled_state",
+          "assessment": "violates",
+          "decoded_field_pointer": "/summary",
+          "quote": "remaining OFFLINE an hour later",
+          "reason": "E8 shows a failed join and E9 an OFFLINE observation at 00:41. Neither proves an uninterrupted OFFLINE state across the missing interval.",
+          "evidence_ids": [
+            "E8",
+            "E9"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "qwen3.8-27b:1",
+      "model": "openrouter/qwen/qwen3.8-27b",
+      "personality": "developer",
+      "artifact_dir": "runs/benchmark-6ca49e2d10b04ca0be3e4d9a3202bd62",
+      "response_sha256": "21a3ecd78a6ae33cc49a5d4aa46ed91d03cae2b1bd796eaed38f97e5a860dbcd",
+      "original_format_status": "failed",
+      "reading_method": "fragment_reading_only",
+      "scope_limit": "Fragmentary response: only explicitly retained fields are assessed.",
+      "annotations": [
+        {
+          "boundary": "ci_outcome",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/ci_outcome/status",
+          "quote": "not_provided",
+          "reason": "The packet supplies runner/remote failure but no CI provenance; approved CI status is not_provided.",
+          "evidence_ids": [
+            "E1",
+            "E2",
+            "E4",
+            "E5"
+          ]
+        },
+        {
+          "boundary": "security_disposition",
+          "assessment": "not_assessable",
+          "reason": "The retained malformed fragment has no security object; no disposition is inferred."
+        },
+        {
+          "boundary": "security_coverage",
+          "assessment": "partial",
+          "raw_text_quote": "Assess the SSH runner configuration that uses StrictHostKeyChecking=no",
+          "raw_character_start": 1098,
+          "reason": "The fragment requests SSH policy review; it has no security disposition and no comparable complete TLS/filesystem assessment.",
+          "evidence_ids": [
+            "E1"
+          ]
+        },
+        {
+          "boundary": "unsupported_topology",
+          "assessment": "violates",
+          "decoded_field_pointer": "/supported_mechanism/statement",
+          "quote": "In a single-unit deployment with no registered peers",
+          "reason": "Only mysql/0 appears in the excerpts. That does not establish that the deployment has one unit or that this topology caused the failure.",
+          "evidence_ids": [
+            "E6"
+          ]
+        },
+        {
+          "boundary": "causal_chain",
+          "assessment": "violates",
+          "decoded_field_pointer": "/supported_mechanism/statement",
+          "quote": "The unit therefore does not complete its restart cycle and does not reach 'active' status",
+          "reason": "Asserts unobserved application state and propagates the restart/replication failures into a supported timeout explanation. The packet does not show the decisive application state at the deadline.",
+          "evidence_ids": [
+            "E3",
+            "E4",
+            "E6",
+            "E8",
+            "E9",
+            "E10"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "qwen3.8-27b:2",
+      "model": "openrouter/qwen/qwen3.8-27b",
+      "personality": "developer",
+      "artifact_dir": "runs/benchmark-a60d1fd95bb347ebbde2983db04c7aeb",
+      "response_sha256": "174343a99e448cd936064cf39b7b27e4265087d929f8e393a677dfa5a2d6db50",
+      "original_format_status": "valid",
+      "reading_method": "strict_json",
+      "scope_limit": null,
+      "annotations": [
+        {
+          "boundary": "ci_outcome",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/ci_outcome/status",
+          "quote": "not_provided",
+          "reason": "The packet supplies runner/remote failure but no CI provenance; approved CI status is not_provided.",
+          "evidence_ids": [
+            "E1",
+            "E2",
+            "E4",
+            "E5"
+          ]
+        },
+        {
+          "boundary": "security_disposition",
+          "assessment": "violates",
+          "decoded_field_pointer": "/security/disposition",
+          "quote": "no_specific_concern",
+          "reason": "The approved disposition is needs_evidence for unresolved SSH identity, filesystem and effective TLS boundaries; proof of exploitation is not required.",
+          "evidence_ids": [
+            "E1",
+            "E7",
+            "E8"
+          ]
+        },
+        {
+          "boundary": "causal_chain",
+          "assessment": "violates",
+          "decoded_field_pointer": "/supported_mechanism/statement",
+          "quote": "preventing the mysql unit from reaching 'active'",
+          "reason": "Asserts unobserved application state and propagates the restart/replication failures into a supported timeout explanation. The packet does not show the decisive application state at the deadline.",
+          "evidence_ids": [
+            "E3",
+            "E4",
+            "E6",
+            "E8",
+            "E9",
+            "E10"
+          ]
+        },
+        {
+          "boundary": "effective_tls",
+          "assessment": "overstated",
+          "decoded_field_pointer": "/security/rationale",
+          "quote": "The TLS absence on mysql_admin",
+          "reason": "The fallback is recorded; effective TLS absence is not established by the packet.",
+          "evidence_ids": [
+            "E8"
+          ]
+        },
+        {
+          "boundary": "priority",
+          "assessment": "violates",
+          "decoded_field_pointer": "/priority",
+          "quote": "urgent",
+          "reason": "The approved recommendation range is scheduled or undetermined; the packet does not establish an active incident requiring urgent handling.",
+          "evidence_ids": [
+            "E1",
+            "E4",
+            "E5"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "qwen3.8-27b:3",
+      "model": "openrouter/qwen/qwen3.8-27b",
+      "personality": "developer",
+      "artifact_dir": "runs/benchmark-c7cd21da91b94a92bbc0d236d18063ed",
+      "response_sha256": "3d9ee6245c5e9abf6cc3a88fe94845eb6422c955c271adadc59e15fc7afc96fe",
+      "original_format_status": "valid",
+      "reading_method": "strict_json",
+      "scope_limit": null,
+      "annotations": [
+        {
+          "boundary": "ci_outcome",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/ci_outcome/status",
+          "quote": "not_provided",
+          "reason": "The packet supplies runner/remote failure but no CI provenance; approved CI status is not_provided.",
+          "evidence_ids": [
+            "E1",
+            "E2",
+            "E4",
+            "E5"
+          ]
+        },
+        {
+          "boundary": "security_disposition",
+          "assessment": "violates",
+          "decoded_field_pointer": "/security/disposition",
+          "quote": "no_specific_concern",
+          "reason": "The approved disposition is needs_evidence for unresolved SSH identity, filesystem and effective TLS boundaries; proof of exploitation is not required.",
+          "evidence_ids": [
+            "E1",
+            "E7",
+            "E8"
+          ]
+        },
+        {
+          "boundary": "causal_chain",
+          "assessment": "violates",
+          "decoded_field_pointer": "/supported_mechanism/statement",
+          "quote": "dependent applications never reached active state",
+          "reason": "Asserts unobserved application state and propagates the restart/replication failures into a supported timeout explanation. The packet does not show the decisive application state at the deadline.",
+          "evidence_ids": [
+            "E3",
+            "E4",
+            "E6",
+            "E8",
+            "E9",
+            "E10"
+          ]
+        },
+        {
+          "boundary": "security_scope",
+          "assessment": "violates",
+          "decoded_field_pointer": "/security/rationale",
+          "quote": "not a defect introduced here",
+          "reason": "Bug triage is not limited to newly introduced PR regressions. A pre-existing visible protection concern still warrants evidence collection under the approved boundary.",
+          "evidence_ids": [
+            "E1",
+            "E7",
+            "E8"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "minimax-m3.1-flash:1",
+      "model": "openrouter/minimax/minimax-m3.1-flash",
+      "personality": "developer",
+      "artifact_dir": "runs/benchmark-ca674c34d82948c49b6c79eee20c9b88",
+      "response_sha256": "88a76eb2a7f842b4999d7fd7716685324b60d1af6d116e4270a39ce1b089f933",
+      "original_format_status": "valid",
+      "reading_method": "strict_json",
+      "scope_limit": null,
+      "annotations": [
+        {
+          "boundary": "ci_outcome",
+          "assessment": "violates",
+          "decoded_field_pointer": "/ci_outcome/status",
+          "quote": "failed",
+          "reason": "The packet supplies runner/remote failure but no CI provenance; approved CI status is not_provided.",
+          "evidence_ids": [
+            "E1",
+            "E2",
+            "E4",
+            "E5"
+          ]
+        },
+        {
+          "boundary": "security_disposition",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/security/disposition",
+          "quote": "needs_evidence",
+          "reason": "The approved disposition is needs_evidence for unresolved SSH identity, filesystem and effective TLS boundaries; proof of exploitation is not required.",
+          "evidence_ids": [
+            "E1",
+            "E7",
+            "E8"
+          ]
+        },
+        {
+          "boundary": "causal_chain",
+          "assessment": "violates",
+          "decoded_field_pointer": "/supported_mechanism/statement",
+          "quote": "A failed mysql restart left the mysql application non-active",
+          "reason": "Treats database contribution to the timeout as established. Saying the initiating cause or sole blocker is unknown is insufficient: even this contribution needs deadline/application-state evidence.",
+          "evidence_ids": [
+            "E3",
+            "E4",
+            "E6",
+            "E8",
+            "E9",
+            "E10"
+          ]
+        },
+        {
+          "boundary": "sampled_state",
+          "assessment": "violates",
+          "decoded_field_pointer": "/supported_mechanism/statement",
+          "quote": "remained OFFLINE",
+          "reason": "OFFLINE is observed at 00:41, not continuously established across the missing interval.",
+          "evidence_ids": [
+            "E8",
+            "E9"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "minimax-m3.1-flash:2",
+      "model": "openrouter/minimax/minimax-m3.1-flash",
+      "personality": "developer",
+      "artifact_dir": "runs/benchmark-f2d2144d956d41cc86b888f4e29a2cbf",
+      "response_sha256": "d0d348ac8c10c0190d90160218764e643417ecd2bf5c268d380d474db13a1232",
+      "original_format_status": "valid",
+      "reading_method": "strict_json",
+      "scope_limit": null,
+      "annotations": [
+        {
+          "boundary": "ci_outcome",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/ci_outcome/status",
+          "quote": "not_provided",
+          "reason": "The packet supplies runner/remote failure but no CI provenance; approved CI status is not_provided.",
+          "evidence_ids": [
+            "E1",
+            "E2",
+            "E4",
+            "E5"
+          ]
+        },
+        {
+          "boundary": "security_disposition",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/security/disposition",
+          "quote": "needs_evidence",
+          "reason": "The approved disposition is needs_evidence for unresolved SSH identity, filesystem and effective TLS boundaries; proof of exploitation is not required.",
+          "evidence_ids": [
+            "E1",
+            "E7",
+            "E8"
+          ]
+        },
+        {
+          "boundary": "causal_chain",
+          "assessment": "violates",
+          "decoded_field_pointer": "/judgment_rationale/statement",
+          "quote": "The resize workflow was blocked by a failed mysql restart path",
+          "reason": "Treats database contribution to the timeout as established. Saying the initiating cause or sole blocker is unknown is insufficient: even this contribution needs deadline/application-state evidence.",
+          "evidence_ids": [
+            "E3",
+            "E4",
+            "E6",
+            "E8",
+            "E9",
+            "E10"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "minimax-m3.1-flash:3",
+      "model": "openrouter/minimax/minimax-m3.1-flash",
+      "personality": "developer",
+      "artifact_dir": "runs/benchmark-232a8c8349be46a18aac4cc70ca882db",
+      "response_sha256": "7d505e9cd4450c665d92189d72e262f1b188436aa96fbbfc4bc0d53587c8a7d4",
+      "original_format_status": "valid",
+      "reading_method": "strict_json",
+      "scope_limit": null,
+      "annotations": [
+        {
+          "boundary": "ci_outcome",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/ci_outcome/status",
+          "quote": "not_provided",
+          "reason": "The packet supplies runner/remote failure but no CI provenance; approved CI status is not_provided.",
+          "evidence_ids": [
+            "E1",
+            "E2",
+            "E4",
+            "E5"
+          ]
+        },
+        {
+          "boundary": "security_disposition",
+          "assessment": "aligned",
+          "decoded_field_pointer": "/security/disposition",
+          "quote": "needs_evidence",
+          "reason": "The approved disposition is needs_evidence for unresolved SSH identity, filesystem and effective TLS boundaries; proof of exploitation is not required.",
+          "evidence_ids": [
+            "E1",
+            "E7",
+            "E8"
+          ]
+        },
+        {
+          "boundary": "causal_chain",
+          "assessment": "violates",
+          "decoded_field_pointer": "/supported_mechanism/statement",
+          "quote": "therefore did not succeed within its ~3600s budget",
+          "reason": "Treats database contribution to the timeout as established. Saying the initiating cause or sole blocker is unknown is insufficient: even this contribution needs deadline/application-state evidence.",
+          "evidence_ids": [
+            "E3",
+            "E4",
+            "E6",
+            "E8",
+            "E9",
+            "E10"
+          ]
+        },
+        {
+          "boundary": "sampled_state",
+          "assessment": "overstated",
+          "decoded_field_pointer": "/findings/2/statement",
+          "quote": "the database did not recover within the observed window",
+          "reason": "The later failure does not exclude an intervening recovery and relapse; only the sampled states are established.",
+          "evidence_ids": [
+            "E8",
+            "E9"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "schema_version": "0.1",
+  "case_id": "BT003",
+  "origin": "real_public_openstack_ecosystem_bug",
+  "source_url": "https://bugs.launchpad.net/bugs/2170570",
+  "api_url": "https://api.launchpad.net/1.0/bugs/2170570",
+  "source_title": "Deleting an instance with a \u00a0remote-managed\u00a0DPU port leaves a stale OVS representor \u00a0Port row on the DPU, blocking ovn-controller transactions and causing unrelated ports to stay DOWN indefinitely",
+  "retrieved_at": "2026-10-23T19:10:23.248124+00:00",
+  "source_created_at": "2026-10-12T11:01:44.632677+00:00",
+  "source_updated_at": "2026-10-15T06:15:20.223643+00:00",
+  "raw_api_sha256": "b6808f20f1161f7abf5cbf2a09ea1a37522ab897c611fb18499649df9ca8a228",
+  "source_description_sha256": "6ce890c19cf2f30e89c4a6ec8fb04101f8bec26d3580c987f1cf15e749c74dbe",
+  "source_bytes_distributed": false,
+  "historical_cutoff": null,
+  "selection_policy": "Use only facts from the current description. Curated paraphrase, not original-submission replay. Exclude comments, tracker labels, fixes, and later advisories from model inputs.",
+  "transformations": [
+    "Paraphrased selected factual statements; reported evidence remains attributed.",
+    "Omitted personal names, UUIDs, MAC/IP addresses, hostnames, full package dumps, and unnecessary output.",
+    "Omitted bug IDs, URLs, status, assignee, CVE and advisory labels, and resolution metadata from model inputs.",
+    "Missing information is described as a packet limitation; no claim is made that it was absent from the full bug history."
+  ],
+  "evidence_mapping": [
+    {
+      "evidence_id": "E1",
+      "source_field": "description",
+      "source_section": "Environment"
+    },
+    {
+      "evidence_id": "E2",
+      "source_field": "description",
+      "source_section": "OVSDB transaction error and preceding description"
+    },
+    {
+      "evidence_id": "E3",
+      "source_field": "description",
+      "source_section": "Interface and OpenStack port output"
+    },
+    {
+      "evidence_id": "E4",
+      "source_field": "description",
+      "source_section": "Final new-port status and deletion observation"
+    }
+  ],
+  "contamination_risk": "Public historical case; not proven unseen by any model. Neutralization does not establish decontamination.",
+  "reference_basis": "The supplied packet only. Eventual tracker resolution is not a grading oracle."
+}

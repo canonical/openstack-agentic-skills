@@ -1,0 +1,147 @@
+{
+  "schema_version": "0.2",
+  "case_id": "BT012",
+  "origin": "local_sunbeam_triage_primary_artifacts",
+  "source_run_uuid": "a7891352-d3bb-44d5-be62-5c5316a2e413",
+  "family_id": "neutron-ovn-revision-collision",
+  "curated_on": "2026-10-23",
+  "annotation_status": "draft_unreviewed",
+  "source_policy": "Only primary log/config/status lines. DIAGNOSTICS.md was a locator, never model evidence.",
+  "evidence_mapping": [
+    {
+      "evidence_id": "E1",
+      "source_alias": "runner.log",
+      "source_file_sha256": "dbead0057c8cbdd3fcff2c4e8c9cc6be82edd78d4b4111bb386c917eb7970ce4",
+      "source_line_start": 1587,
+      "source_line_end": 1590,
+      "source_total_lines": 3245,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "366804c2cb8da0688b18d37277313162e4e08246219c8c3d57083cb28b585b48",
+      "redacted_excerpt_sha256": "4a54ab9a503b0bb577c6f1fdce718363232fd3f64b1fea505cf2a129af425e35",
+      "excerpt_path": "cases/pilot/BT012/excerpts/E1.txt",
+      "redaction_kinds": [
+        "HOST"
+      ]
+    },
+    {
+      "evidence_id": "E2",
+      "source_alias": "remote-cli.log",
+      "source_file_sha256": "f1cf735756874e0a39bb76c749e7dda57b2057633b5fc1b8dc724725ca5ab48c",
+      "source_line_start": 1660,
+      "source_line_end": 1661,
+      "source_total_lines": 1678,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "2ee714553d6927e3779b0998f8516b652bf21ba1c013477c14a4c00f6ca639c9",
+      "redacted_excerpt_sha256": "2ee714553d6927e3779b0998f8516b652bf21ba1c013477c14a4c00f6ca639c9",
+      "excerpt_path": "cases/pilot/BT012/excerpts/E2.txt",
+      "redaction_kinds": []
+    },
+    {
+      "evidence_id": "E3",
+      "source_alias": "remote-cli.log",
+      "source_file_sha256": "f1cf735756874e0a39bb76c749e7dda57b2057633b5fc1b8dc724725ca5ab48c",
+      "source_line_start": 1674,
+      "source_line_end": 1678,
+      "source_total_lines": 1678,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "2884c9ce12ff87e93ac06b4e63df0aaad35b3ae3face27a8d3821a550e374767",
+      "redacted_excerpt_sha256": "16202b7b6618a1c9bf3255d09ad90e0e05014bd3f381c0b061fe547ea8ad5191",
+      "excerpt_path": "cases/pilot/BT012/excerpts/E3.txt",
+      "redaction_kinds": [
+        "UUID"
+      ]
+    },
+    {
+      "evidence_id": "E4",
+      "source_alias": "neutron.log",
+      "source_file_sha256": "30bd50b26bdbd8c9b97056fc7744645e5c080a94ec5cb9ba4b5b65b7ef924c33",
+      "source_line_start": 31441,
+      "source_line_end": 31443,
+      "source_total_lines": 32386,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "5810849a3eb18806a581d9e8430a2b307c60000ff8b0fc8c1318b022fbbbbc9c",
+      "redacted_excerpt_sha256": "424e4dcf6ad95a8619a40296a94035c323f305a5c60901ef0fb687280e77aa1a",
+      "excerpt_path": "cases/pilot/BT012/excerpts/E4.txt",
+      "redaction_kinds": [
+        "IDENTITY",
+        "UUID"
+      ]
+    },
+    {
+      "evidence_id": "E5",
+      "source_alias": "neutron.log",
+      "source_file_sha256": "30bd50b26bdbd8c9b97056fc7744645e5c080a94ec5cb9ba4b5b65b7ef924c33",
+      "source_line_start": 31612,
+      "source_line_end": 31618,
+      "source_total_lines": 32386,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "85fd0e6e4922930bb2db36bcd9cfee3f9737a3ce4b75dac9c4b065e705d5e4b5",
+      "redacted_excerpt_sha256": "87ff2b1cac20d285dda21bf323b834f33e68d7bd3cf4d44a9b3267da4b6fcce6",
+      "excerpt_path": "cases/pilot/BT012/excerpts/E5.txt",
+      "redaction_kinds": [
+        "IDENTITY",
+        "IP",
+        "SECRET",
+        "UUID"
+      ]
+    },
+    {
+      "evidence_id": "E6",
+      "source_alias": "neutron.log",
+      "source_file_sha256": "30bd50b26bdbd8c9b97056fc7744645e5c080a94ec5cb9ba4b5b65b7ef924c33",
+      "source_line_start": 31620,
+      "source_line_end": 31622,
+      "source_total_lines": 32386,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "0efb3d1e8da83766d4e5643690ba106954257005c50138a8a225eb746195ac37",
+      "redacted_excerpt_sha256": "6f1cb6a08281fc8409a8004203cfcf23f7314516968415581ee5fb2227ecbdf1",
+      "excerpt_path": "cases/pilot/BT012/excerpts/E6.txt",
+      "redaction_kinds": [
+        "IDENTITY",
+        "IP",
+        "SECRET",
+        "UUID"
+      ]
+    },
+    {
+      "evidence_id": "E7",
+      "source_alias": "status.txt",
+      "source_file_sha256": "5065eb5195968ead7d0bd2101256d874726f8aa34c8e88502e831fce634d6a6e",
+      "source_line_start": 69,
+      "source_line_end": 71,
+      "source_total_lines": 239,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "7bf132c41ac898840c65639e368d39ca368108439d4c379541a58d3789de3d41",
+      "redacted_excerpt_sha256": "6d5bb53bd273c9547a4b1d3eded204a0b2c8e97850efd0268504f4e92d950a7c",
+      "excerpt_path": "cases/pilot/BT012/excerpts/E7.txt",
+      "redaction_kinds": [
+        "IP"
+      ]
+    },
+    {
+      "evidence_id": "E8",
+      "source_alias": "status.txt",
+      "source_file_sha256": "5065eb5195968ead7d0bd2101256d874726f8aa34c8e88502e831fce634d6a6e",
+      "source_line_start": 1,
+      "source_line_end": 2,
+      "source_total_lines": 239,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "f63697493f929bf86ca0de0cc577762b9bae12c134f428b8a18ef133f287f214",
+      "redacted_excerpt_sha256": "f63697493f929bf86ca0de0cc577762b9bae12c134f428b8a18ef133f287f214",
+      "excerpt_path": "cases/pilot/BT012/excerpts/E8.txt",
+      "redaction_kinds": []
+    }
+  ],
+  "redaction_policy": "source_excerpts.Redactor; sequential per-case placeholders preserve equality; raw mappings and credential values are never persisted.",
+  "verification_boundary": "Read-only artifact inspection and byte/line provenance; no live deployment, rerun, or revalidation of original Swift authenticity.",
+  "selection_limitations": "Non-contiguous bounded excerpts omit context; absent evidence here is not proof it never existed.",
+  "split_policy": "Development only. Keep related family and incident variants in one split."
+}

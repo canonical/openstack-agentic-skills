@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Bug triage evidence packet",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.2"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^BT[0-9]{3}$"
+    },
+    "task": {
+      "const": "bug_triage"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "packet_type": {
+      "enum": [
+        "curated_current_description",
+        "primary_log_excerpts"
+      ]
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^E[1-9][0-9]*$"
+          },
+          "kind": {
+            "enum": [
+              "reporter_statement",
+              "reported_command_output",
+              "reported_code_analysis",
+              "reported_reproduction",
+              "primary_log_excerpt",
+              "primary_status_excerpt",
+              "primary_config_excerpt"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "alias": {
+                "type": "string",
+                "minLength": 1
+              },
+              "line_start": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "line_end": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "file_total_lines": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "column_start": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "column_end": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "alias",
+              "line_start",
+              "line_end",
+              "file_total_lines"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "content"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "primary_log_excerpt",
+                    "primary_status_excerpt",
+                    "primary_config_excerpt"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "source"
+              ]
+            }
+          }
+        ]
+      },
+      "minItems": 1
+    },
+    "evidence_version": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_url": {
+          "type": "string",
+          "pattern": "^https://[^\\s]+$"
+        },
+        "permalink": {
+          "type": "string",
+          "pattern": "^https://[^\\s]+$"
+        }
+      },
+      "minProperties": 1
+    }
+  },
+  "required": [
+    "schema_version",
+    "case_id",
+    "task",
+    "title",
+    "packet_type",
+    "evidence"
+  ]
+}

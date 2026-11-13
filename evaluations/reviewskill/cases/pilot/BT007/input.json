@@ -1,0 +1,121 @@
+{
+  "schema_version": "0.2",
+  "case_id": "BT007",
+  "task": "bug_triage",
+  "title": "Resize readiness expires during database restart and recovery",
+  "packet_type": "primary_log_excerpts",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "runner.log",
+        "line_start": 3889,
+        "line_end": 3893,
+        "file_total_lines": 8410
+      },
+      "content": "2026-10-15 00:03:17,613 - ERROR - [localhost] Command failed: ssh -o ServerAliveInterval=60 -o ServerAliveCountMax=10 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null <HOST_1> -- sunbeam cluster resize\n2026-10-15 00:03:17,613 - ERROR - 1[localhost] STDOUT follows:\n\n2026-10-15 00:03:17,613 - ERROR - 2[localhost] STDERR follows:\nWarning: Permanently added '<HOST_1>' (ED25519) to the list of known hosts.\r\n"
+    },
+    {
+      "id": "E2",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "runner.log",
+        "line_start": 3895,
+        "line_end": 3895,
+        "file_total_lines": 8410
+      },
+      "content": "Error: wait timed out after 3599.999998285999s\n"
+    },
+    {
+      "id": "E3",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "remote-cli.log",
+        "line_start": 2534,
+        "line_end": 2536,
+        "file_total_lines": 10128
+      },
+      "content": "23:03:10,585 sunbeam.steps.openstack DEBUG Applications monitored for readiness: ['cinder', 'mysql', 'cinder-mysql-router', 'nova', 'traefik', 'certificate-authority', 'nova-mysql-router', 'placement-mysql-router', 'neutron-mysql-router', 'horizon', 'horizon-mysql-router', 'traefik-rgw', 'cinder-volume-mysql-router', 'keystone', 'keystone-mysql-router', 'nova-cell-mysql-router', 'glance-mysql-router', 'placement', 'traefik-public', 'rabbitmq', 'glance', 'nova-api-mysql-router']\n23:03:10,585 sunbeam.core.common DEBUG Starting background status update thread\n23:03:10,586 sunbeam.core.juju DEBUG Waiting for apps ['cinder', 'mysql', 'cinder-mysql-router', 'nova', 'traefik', 'certificate-authority', 'nova-mysql-router', 'placement-mysql-router', 'neutron-mysql-router', 'horizon', 'horizon-mysql-router', 'traefik-rgw', 'cinder-volume-mysql-router', 'keystone', 'keystone-mysql-router', 'nova-cell-mysql-router', 'glance-mysql-router', 'placement', 'traefik-public', 'rabbitmq', 'glance', 'nova-api-mysql-router'] to be {'active'}\n"
+    },
+    {
+      "id": "E4",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "remote-cli.log",
+        "line_start": 10126,
+        "line_end": 10126,
+        "file_total_lines": 10128,
+        "column_start": 1,
+        "column_end": 350
+      },
+      "content": "00:03:16,158 sunbeam.steps.openstack WARNING Timed out waiting to deploy OpenStack control plane: TimeoutError('wait timed out after 3599.999998285999s\\nStatus(\\n  model=ModelStatus(\\n    name=\\'openstack\\',\\n    type=\\'caas\\',\\n    controller=\\'sunbeam-controller\\',\\n    cloud=\\'quiet-urchin-k8s\\',\\n    version=\\'3.6.29\\',\\n    region=\\'localhost\\"
+    },
+    {
+      "id": "E5",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "remote-cli.log",
+        "line_start": 10127,
+        "line_end": 10128,
+        "file_total_lines": 10128
+      },
+      "content": "00:03:16,162 sunbeam.core.common DEBUG Stopping background status update thread\n00:03:16,162 sunbeam.core.common DEBUG Finished running step 'Deploying OpenStack Control Plane'. Result: <ResultType.FAILED: 1>\n"
+    },
+    {
+      "id": "E6",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "mysql.log",
+        "line_start": 38005,
+        "line_end": 38024,
+        "file_total_lines": 39469
+      },
+      "content": "2026-10-14T23:01:59.519Z [container-agent] 2026-10-14 23:01:59 INFO juju-log Persisting configuration changes to file\n2026-10-14T23:01:59.615Z [container-agent] 2026-10-14 23:01:59 INFO juju-log Configuration change requires restart\n2026-10-14T23:01:59.631Z [container-agent] 2026-10-14 23:01:59 INFO juju-log etcd backend not configured; selecting peer backend.\n2026-10-14T23:01:59.651Z [container-agent] 2026-10-14 23:01:59 INFO juju-log Operation restart added to the peer queue.\n2026-10-14T23:01:59.677Z [container-agent] 2026-10-14 23:01:59 INFO juju-log Starting scheduling.\n2026-10-14T23:01:59.691Z [container-agent] 2026-10-14 23:01:59 INFO juju-log Lock granted to unit=mysql/0.\n2026-10-14T23:01:59.703Z [container-agent] 2026-10-14 23:01:59 INFO juju-log Started peer-rollingops-async-worker process with PID 73262\n2026-10-14T23:02:00.223Z [container-agent] 2026-10-14 23:02:00 INFO juju.worker.uniter.operation runhook.go:186 ran \"config-changed\" hook (via hook dispatching script: dispatch)\n2026-10-14T23:02:08.328Z [container-agent] 2026-10-14 23:02:08 INFO juju-log restart:9: Current granted_unit=mysql/0. No new unit will be scheduled.\n2026-10-14T23:02:08.763Z [container-agent] 2026-10-14 23:02:08 INFO juju.worker.uniter.operation runhook.go:186 ran \"restart-relation-changed\" hook (via hook dispatching script: dispatch)\n2026-10-14T23:02:12.741Z [container-agent] 2026-10-14 23:02:12 INFO juju-log Executing rollingop on peer backend.\n2026-10-14T23:02:12.755Z [container-agent] 2026-10-14 23:02:12 INFO juju-log Executing callback_id=restart, attempt=0\n2026-10-14T23:02:14.576Z [container-agent] 2026-10-14 23:02:14 ERROR juju-log Operation failed: restart: 'pop from an empty set'\n2026-10-14T23:02:14.576Z [container-agent] Traceback (most recent call last):\n2026-10-14T23:02:14.576Z [container-agent]   File \"/var/lib/juju/agents/unit-mysql-0/charm/venv/lib/python3.10/site-packages/charmlibs/rollingops/_peer/_backend.py\", line 395, in _on_run_with_lock\n2026-10-14T23:02:14.576Z [container-agent]     result = callback(**operation.kwargs)\n2026-10-14T23:02:14.576Z [container-agent]   File \"/var/lib/juju/agents/unit-mysql-0/charm/src/charm.py\", line 690, in _restart\n2026-10-14T23:02:14.576Z [container-agent]     new_primary = self.get_unit_address(self.peers.units.pop())\n2026-10-14T23:02:14.576Z [container-agent] KeyError: 'pop from an empty set'\n2026-10-14T23:02:14.582Z [container-agent] 2026-10-14 23:02:14 INFO juju-log Operation restart executed with result retry-release.\n"
+    },
+    {
+      "id": "E7",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "mysql.log",
+        "line_start": 19127,
+        "line_end": 19130,
+        "file_total_lines": 39469
+      },
+      "content": "2026-10-14T23:07:58.563Z [pebble] Service \"mysqld\" stopped\n2026-10-14T23:07:59.176Z [pebble] Service \"mysqld\" starting: /usr/sbin/mysqld --basedir=/usr --datadir=/var/lib/mysql --plugin-dir=/usr/lib/mysql/plugin --log-error=/var/log/mysql/error.log --pid-file=mysql-0.pid\n2026-10-14T23:08:00.244Z [mysql] 2026-10-14T23:07:59.515542Z 0 [Warning] [MY-010101] [Server] Insecure configuration for --secure-file-priv: Location is accessible to all OS users. Consider choosing a different directory.\n2026-10-14T23:08:00.244Z [mysql] 2026-10-14T23:07:59.515620Z 0 [System] [MY-010116] [Server] /usr/sbin/mysqld (mysqld 8.0.45-0ubuntu0.22.04.1) starting as process 18375\n"
+    },
+    {
+      "id": "E8",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "mysql.log",
+        "line_start": 19150,
+        "line_end": 19163,
+        "file_total_lines": 39469
+      },
+      "content": "2026-10-14T23:08:12.245Z [mysql] 2026-10-14T23:08:12.074540Z 0 [Warning] [MY-013595] [Server] Failed to initialize TLS for channel: mysql_admin. See below for the description of exact issue.\n2026-10-14T23:08:12.245Z [mysql] 2026-10-14T23:08:12.074557Z 0 [Warning] [MY-010069] [Server] Failed to set up SSL because of the following SSL library error: SSL context is not usable without certificate and private key\n2026-10-14T23:08:12.245Z [mysql] 2026-10-14T23:08:12.074568Z 0 [System] [MY-013603] [Server] No TLS configuration was given for channel mysql_admin; re-using TLS configuration of channel mysql_main.\n2026-10-14T23:08:12.245Z [mysql] 2026-10-14T23:08:12.103279Z 0 [Warning] [MY-010604] [Repl] Neither --relay-log nor --relay-log-index were used; so replication may break when this MySQL server acts as a replica and has his hostname changed!! Please use '--relay-log=mysql-0-relay-bin' to avoid this problem.\n2026-10-14T23:08:12.245Z [mysql] 2026-10-14T23:08:12.147104Z 9 [Warning] [MY-013360] [Server] '@@binlog_transaction_dependency_tracking' is deprecated and will be removed in a future release.\n2026-10-14T23:08:12.245Z [mysql] 2026-10-14T23:08:12.152254Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Bind-address: '<IP_1>' port: 33060, socket: /var/run/mysqld/mysqlx.sock\n2026-10-14T23:08:12.245Z [mysql] 2026-10-14T23:08:12.152368Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.0.45-0ubuntu0.22.04.1'  socket: '/var/run/mysqld/mysqld.sock'  port: 3306  (Ubuntu).\n2026-10-14T23:08:12.245Z [mysql] 2026-10-14T23:08:12.152393Z 0 [System] [MY-013292] [Server] Admin interface ready for connections, address: 'mysql-0.mysql-endpoints.openstack.svc.cluster.local.'  port: 33062\n2026-10-14T23:08:12.245Z [mysql] 2026-10-14T23:08:12.152868Z 4 [System] [MY-011565] [Repl] Plugin group_replication reported: 'Setting super_read_only=ON.'\n2026-10-14T23:08:12.245Z [mysql] 2026-10-14T23:08:12.158537Z 12 [System] [MY-010597] [Repl] 'CHANGE REPLICATION SOURCE TO FOR CHANNEL 'group_replication_applier' executed'. Previous state source_host='<NULL>', source_port= 0, source_log_file='', source_log_pos= 4, source_bind=''. New state source_host='<NULL>', source_port= 0, source_log_file='', source_log_pos= 4, source_bind=''.\n2026-10-14T23:08:12.245Z [mysql] 2026-10-14T23:08:12.206949Z 15 [System] [MY-014081] [Repl] Plugin group_replication reported: 'The Group Replication certifier broadcast thread (THD_certifier_broadcast) started.'\n2026-10-14T23:08:12.245Z [mysql] 2026-10-14T23:08:12.238360Z 4 [ERROR] [MY-011735] [Repl] Plugin group_replication reported: '[GCS] Unable to join the group: peers not configured. '\n2026-10-14T23:08:12.245Z [mysql] 2026-10-14T23:08:12.238451Z 4 [ERROR] [MY-011639] [Repl] Plugin group_replication reported: 'Error on group communication engine start'\n2026-10-14T23:08:12.245Z [mysql] 2026-10-14T23:08:12.238480Z 4 [ERROR] [MY-011735] [Repl] Plugin group_replication reported: '[GCS] The member is leaving a group without being on one.'\n"
+    },
+    {
+      "id": "E9",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "mysql.log",
+        "line_start": 39438,
+        "line_end": 39442,
+        "file_total_lines": 39469
+      },
+      "content": "2026-10-15T00:41:06.025Z [container-agent] 2026-10-15 00:41:06 ERROR juju-log Failed to start instance replication\n2026-10-15T00:41:22.986Z [container-agent] 2026-10-15 00:41:22 ERROR juju-log Failed to fetch cluster status\n2026-10-15T00:41:23.575Z [container-agent] 2026-10-15 00:41:23 WARNING juju-log Group Replication not running (state='OFFLINE'). Restarting it\n2026-10-15T00:41:25.718Z [container-agent] 2026-10-15 00:41:25 ERROR juju-log Failed to start instance replication\n2026-10-15T00:41:25.730Z [container-agent] 2026-10-15 00:41:25 ERROR juju-log Operation failed: restart: RetryError[<Future at 0x7a1d797596c0 state=finished raised Exception>]\n"
+    },
+    {
+      "id": "E10",
+      "kind": "primary_status_excerpt",
+      "source": {
+        "alias": "status.txt",
+        "line_start": 36,
+        "line_end": 44,
+        "file_total_lines": 239
+      },
+      "content": "cinder-mysql-router/0*         error        idle       <IP_2>         hook failed: \"update-status\"\ncinder-mysql-router/1          error        idle       <IP_3>         hook failed: \"update-status\"\ncinder-mysql-router/2          error        idle       <IP_4>          hook failed: \"update-status\"\ncinder-volume-mysql-router/0*  error        idle       <IP_5>          hook failed: \"update-status\"\ncinder-volume-mysql-router/1   error        idle       <IP_6>         hook failed: \"update-status\"\ncinder-volume-mysql-router/2   error        idle       <IP_7>         hook failed: \"update-status\"\ncinder/0*                      active       idle       <IP_8>         \ncinder/1                       active       idle       <IP_9>          \ncinder/2                       active       idle       <IP_10>          \n"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "reviewskill-evaluations",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "bench:smoke": "node benchmarks/run.mjs smoke.json 1",
+    "bench": "node benchmarks/run.mjs matrix.json 3",
+    "bench:format": "node benchmarks/run.mjs format-ab.json 3",
+    "bench:screen": "node benchmarks/run.mjs model-screening.json 3"
+  },
+  "devDependencies": {
+    "promptfoo": "0.125.1",
+    "@opencode/plugin": "2.0.25"
+  }
+}

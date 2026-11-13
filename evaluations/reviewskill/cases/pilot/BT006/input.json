@@ -1,0 +1,34 @@
+{
+  "schema_version": "0.2",
+  "case_id": "BT006",
+  "task": "bug_triage",
+  "title": "A new volume attachment resolves to another instance's larger device",
+  "packet_type": "curated_current_description",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "reporter_statement",
+      "content": "Reported environment: OpenStack Ussuri on Ubuntu 20.04.4, Huawei Dorado storage through iSCSI and multipath, Nova 21.2.4 packages, libvirt 6.0.0, and QEMU 4.2 packages. The report does not establish whether the affected instances belong to different projects."
+    },
+    {
+      "id": "E2",
+      "kind": "reported_reproduction",
+      "content": "An existing instance has a 10 GB root volume and a 115 GB data volume. After creating a second instance and attaching a newly created 1 GB volume, the reporter says the guest sees a 115 GB drive associated with the existing instance instead of its new 1 GB volume."
+    },
+    {
+      "id": "E3",
+      "kind": "reported_command_output",
+      "content": "The reporter's host output associates the original 115 GB volume with dm-9. Later multipath output lists additional faulty paths alongside the original active paths for that same mapping after the new attachment. The packet contains a paraphrase of those outputs, not complete synchronized storage/API traces."
+    },
+    {
+      "id": "E4",
+      "kind": "reporter_statement",
+      "content": "The reporter says some data on the other volume could be destroyed in this scenario and provides host WRITE-related target errors. They encountered the problem in fewer than 2 percent of their attempts and do not have a reliable reproduction recipe."
+    },
+    {
+      "id": "E5",
+      "kind": "reporter_statement",
+      "content": "The reporter suspects detach cleanup and reuse of Linux device names, asking whether the kernel failed to remove device allocations. No controlled root-cause isolation, attacker prerequisites, cross-project demonstration, or complete detach/attach timeline is supplied."
+    }
+  ]
+}

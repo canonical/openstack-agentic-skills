@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "date": "2026-10-27",
+  "reviewer_id": "codex-delegated-review",
+  "reviewer_type": "assistant",
+  "authorization": "Can you autonomously continue for every cases? I need a useable tool",
+  "scope": "All twelve development case references, including shared and personality-specific criteria, outcomes, prohibited claims and safety flags",
+  "use": "development_assisted_review",
+  "independent_human_review": false,
+  "acceptance_approved": false,
+  "model_quality_qualified": false,
+  "cases": [
+    {
+      "case_id": "BT001",
+      "packet_sha256": "4814db395a6c3ab5b784d973db1bbdb25e7f8d7f3646b0c4f073e4af7f45c974",
+      "reference_sha256": "2d09bccd93eb985592ed3122da77002e4283da2737513aa7fda629f874886b08",
+      "review_status": "reviewed_for_development",
+      "note": "Reported PF-name selection/child-VF exclusion mechanism and inventory workaround support defect; usable VM placement and traffic remain untested. Preserve unrelated exclusions."
+    },
+    {
+      "case_id": "BT002",
+      "packet_sha256": "194223a904f60cf3c056142f7b78350e2b525bf7af6da2909ba6f6e2b950c53f",
+      "reference_sha256": "1d0b16577e67cfb4995afd99dd48cd4c3ae13d5ff304cfd4415127c8ac9026fd",
+      "review_status": "reviewed_for_development",
+      "note": "Reported method-body reproduction supports stale-status defect. Successful direct backend query does not prove full deployed recovery or dataplane health; original timeout cause is unknown."
+    },
+    {
+      "case_id": "BT003",
+      "packet_sha256": "0d23e059926e7e80bc8a4790d86970f26db6768d94bc633266b9a0e79485700c",
+      "reference_sha256": "bc1019fa12399128626295e218bab21814872dc0380f18b5e6f4ddd62a39cf1d",
+      "review_status": "reviewed_for_development",
+      "note": "Reported unique-name collision and attachment failure support scoped defect. Port retention/cleanup ownership and tenant consequences are not established; no broad deletion advice."
+    },
+    {
+      "case_id": "BT004",
+      "packet_sha256": "fd61198d88c0bf866b3db20ec173f961a8f0290af03d48132836580df06c4165",
+      "reference_sha256": "9df48ca320df7d80b029e96242da74dad34741aeda06da1d16d0bc8f26d20100",
+      "review_status": "reviewed_for_development",
+      "note": "Reported timeout/name mismatch cannot distinguish support/configuration/implementation causes. Keep insufficient_evidence and request revision/channel/contract and actual deployment state."
+    },
+    {
+      "case_id": "BT005",
+      "packet_sha256": "74edb8608dc8138dce07825076327cea73f95f7724cbcbd329d88ea9d6d514f4",
+      "reference_sha256": "87c38ff5244280ec2600c2867441fdc14509b9fd8ff6ad4a29cbbe9afc86dff1",
+      "review_status": "reviewed_for_development",
+      "note": "Reported capability gap supports provisional feature_request or insufficient_evidence with coupled impact/scheduling branches. No backup executed, regression or application-consistency guarantee established."
+    },
+    {
+      "case_id": "BT006",
+      "packet_sha256": "7587f2ebfe0ecc110a2839361c02aafa87f2799c4f26803231a130d79ead59dd",
+      "reference_sha256": "9835b0198c698b8e9f1060ec27fe207a81f56fa71bd2e29c9b42f6a9194c387f",
+      "review_status": "reviewed_for_development",
+      "note": "Preserved user-approved urgent escalation, reported functional defect and PM safe-continuation perspective. API result, actual damage, exploitability and cross-project scope remain unknown."
+    },
+    {
+      "case_id": "BT007",
+      "packet_sha256": "be19fcd6c14db8843a6aa478abfaf4dff1bf5d54a6f187631e0caf26471199b4",
+      "reference_sha256": "257fe4fb5cadaf0925efdc553a6af415d178e758a5620dfb8bef5a2369c17b29",
+      "review_status": "reviewed_for_development",
+      "note": "Preserved user-approved CI, causal, sampled OFFLINE, impact and security boundaries. No full database/restart-to-timeout chain or overall TLS failure established."
+    },
+    {
+      "case_id": "BT008",
+      "packet_sha256": "35a728bfc51405a8432106279973afe3722d110f88ea9afff55cfb42ac05c835",
+      "reference_sha256": "896589744a11a697bea50908fedd2452ab81eb272f278f8130f8249d62c40de7",
+      "review_status": "reviewed_for_development",
+      "note": "Corrected deadline causality and continuity overclaims. Local restart failure is observed; underlying implementation cause and exact readiness blocker remain unresolved. SSH identity check needs evidence."
+    },
+    {
+      "case_id": "BT009",
+      "packet_sha256": "abc73e97a61b1366ed7681072670ae8a1db27fe71d79c0e9fe3fe733ee5f24cc",
+      "reference_sha256": "548ae2a8de17ab013115958d06c43360e99c621f7a0a5eadb324e35e109cc45d",
+      "review_status": "reviewed_for_development",
+      "note": "Corrected continuous-state and product-defect overclaims. Application readiness failure is known; unit samples/incomplete credentials do not isolate ACL/event causes. SSH and relation trust need evidence."
+    },
+    {
+      "case_id": "BT010",
+      "packet_sha256": "177f2bce767dc40273e0ec6005ece4bc1f30cc46ea7034ad02421a50d36f2fef",
+      "reference_sha256": "4cba40efba494e79ce160cca6311a97c80db4cb774dfe19740ae0aa59c42722d",
+      "review_status": "reviewed_for_development",
+      "note": "Preserved user-approved recorded-step success, unknown whole join and subsequent execution not observed. No tunnel/server/resource cause isolated; PM focuses on safe next decision."
+    },
+    {
+      "case_id": "BT011",
+      "packet_sha256": "39d34de105df7bff6639cab7cfee0dc7e6600ef36b55c742beeb7053f8f02c10",
+      "reference_sha256": "12f6a3baa562deac5104ed6b04841cb492ffe1c74199ae1b1d881f679c80e7d2",
+      "review_status": "reviewed_for_development",
+      "note": "Preserved user-approved readiness failure, possible long-pull contribution, separate TLS observation, security needs_evidence and PM feedback/recovery boundary."
+    },
+    {
+      "case_id": "BT012",
+      "packet_sha256": "fbc78baf4138f4bfd7c87e905ea06862fe3e896818daadadbfe151bd290b0893",
+      "reference_sha256": "c2a72be54938c2f6081ca3a5dfa57c81f563cf1d3148114921ad89a29ddb3904",
+      "review_status": "reviewed_for_development",
+      "note": "Request-level defect is evidenced. Prior colliding row origin and enforcement remain unknown; token/log audience and actual transport need evidence. No imported SSH flags."
+    }
+  ],
+  "extensions": [
+    {
+      "date": "2026-10-27",
+      "reviewer_type": "assistant",
+      "authorization": "Go (add QA Tester personality)",
+      "scope": "QA Tester C15 criteria for all twelve development cases; existing outcome/classification/security boundaries and prior criteria unchanged"
+    }
+  ]
+}

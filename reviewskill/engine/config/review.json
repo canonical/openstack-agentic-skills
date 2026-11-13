@@ -1,0 +1,57 @@
+{
+  "max_packet_bytes": 2000000,
+  "roles": {
+    "developer": "deepseek-v4-flash",
+    "sre": "glm-5.3-flash",
+    "product-manager": "deepseek-v4-flash",
+    "security": "glm-5.3-flash",
+    "qa-tester": "deepseek-v4-flash"
+  },
+  "models": {
+    "deepseek-v4-flash": {
+      "id": "openrouter/deepseek/deepseek-v4-flash",
+      "context": 1048576,
+      "max_output": 32768,
+      "temperature": 0,
+      "reasoning_effort": "high"
+    },
+    "glm-5.3-flash": {
+      "id": "openrouter/z-ai/glm-5.3-flash",
+      "context": 1048576,
+      "max_output": 32768,
+      "temperature": 0,
+      "reasoning_effort": "high"
+    },
+    "qwen3.8-27b": {
+      "id": "openrouter/qwen/qwen3.8-27b",
+      "context": 1000000,
+      "max_output": 32768,
+      "temperature": 0,
+      "reasoning_effort": "high",
+      "provider_routing": {
+        "only": [
+          "phala"
+        ],
+        "allow_fallbacks": false,
+        "require_parameters": true,
+        "zdr": true
+      }
+    },
+    "minimax-m3.1-flash": {
+      "id": "openrouter/minimax/minimax-m3.1-flash",
+      "context": 1048576,
+      "max_output": 32768,
+      "temperature": 0,
+      "reasoning_effort": "high",
+      "provider_routing": {
+        "only": [
+          "parasail/fp8"
+        ],
+        "allow_fallbacks": false,
+        "require_parameters": true,
+        "zdr": true
+      }
+    }
+  },
+  "coordinator_model": "glm-5.3-flash"
+}

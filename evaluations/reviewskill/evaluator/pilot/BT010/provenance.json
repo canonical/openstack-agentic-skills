@@ -1,0 +1,122 @@
+{
+  "schema_version": "0.2",
+  "case_id": "BT010",
+  "origin": "local_sunbeam_triage_primary_artifacts",
+  "source_run_uuid": "770a7f56-cd59-40da-8873-9c8afc0354de",
+  "family_id": "ssh-2026-10-15-join",
+  "curated_on": "2026-10-23",
+  "annotation_status": "draft_unreviewed",
+  "source_policy": "Only primary log/config/status lines. DIAGNOSTICS.md was a locator, never model evidence.",
+  "evidence_mapping": [
+    {
+      "evidence_id": "E1",
+      "source_alias": "runner.log",
+      "source_file_sha256": "449beb538bae5dbfa37576229b1c13609e6feb4219c6f0dbd194de7aa6e4068c",
+      "source_line_start": 916,
+      "source_line_end": 932,
+      "source_total_lines": 2281,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "c2116a3303505e6c6d5152ecef8cb4e9ae7838b3667bbd2d0882d1d9577c12a0",
+      "redacted_excerpt_sha256": "53f3520f92298156d80d4dfa8d3343da3d5d7d6ad8f75f60f31f5c66bb2cc3a4",
+      "excerpt_path": "cases/pilot/BT010/excerpts/E1.txt",
+      "redaction_kinds": [
+        "HOST",
+        "IP",
+        "OPAQUE"
+      ]
+    },
+    {
+      "evidence_id": "E2",
+      "source_alias": "first-join-cli.log",
+      "source_file_sha256": "33e24caf72b9eb58430581530f035e77264ef431a1075065325a35ebf8c18894",
+      "source_line_start": 7711,
+      "source_line_end": 7715,
+      "source_total_lines": 7715,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "021bd8705a7cbfb9353acb3d710672cbf079bf63490b0b1889cd6421e8e44c55",
+      "redacted_excerpt_sha256": "021bd8705a7cbfb9353acb3d710672cbf079bf63490b0b1889cd6421e8e44c55",
+      "excerpt_path": "cases/pilot/BT010/excerpts/E2.txt",
+      "redaction_kinds": []
+    },
+    {
+      "evidence_id": "E3",
+      "source_alias": "expected-nodes.yaml",
+      "source_file_sha256": "91d45f1870510a9858f3d75ae0f4cd0f79aac47e145f26114f30c4bf6186f604",
+      "source_line_start": 1,
+      "source_line_end": 7,
+      "source_total_lines": 7,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "91d45f1870510a9858f3d75ae0f4cd0f79aac47e145f26114f30c4bf6186f604",
+      "redacted_excerpt_sha256": "e4c41f8e91ac1b250ca7e2057ed66f046d0a9d0e1a913be9073d03eb06e7d86e",
+      "excerpt_path": "cases/pilot/BT010/excerpts/E3.txt",
+      "redaction_kinds": [
+        "HOST"
+      ]
+    },
+    {
+      "evidence_id": "E4",
+      "source_alias": "machine-status.txt",
+      "source_file_sha256": "a1a94d004bec31e85dfd45c3266b91cb05dd3ccafcdcf17a15d57ee797cca201",
+      "source_line_start": 74,
+      "source_line_end": 80,
+      "source_total_lines": 116,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "000b739ce7f7b351221bce26cdc8f60aae9b564ff1e235eed007249e5e0a9ddf",
+      "redacted_excerpt_sha256": "ffbf88ea1f59b7797127da0be0cf6b4599d2f2d998b063deb1155029be149662",
+      "excerpt_path": "cases/pilot/BT010/excerpts/E4.txt",
+      "redaction_kinds": [
+        "IP"
+      ]
+    },
+    {
+      "evidence_id": "E5",
+      "source_alias": "joined-host-uptime.txt",
+      "source_file_sha256": "0059fb31cb9ac9a8e732022073dee7d5e595500ce91e17aeafb228300c56ed6d",
+      "source_line_start": 1,
+      "source_line_end": 1,
+      "source_total_lines": 1,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "0059fb31cb9ac9a8e732022073dee7d5e595500ce91e17aeafb228300c56ed6d",
+      "redacted_excerpt_sha256": "0059fb31cb9ac9a8e732022073dee7d5e595500ce91e17aeafb228300c56ed6d",
+      "excerpt_path": "cases/pilot/BT010/excerpts/E5.txt",
+      "redaction_kinds": []
+    },
+    {
+      "evidence_id": "E6",
+      "source_alias": "next-host-uptime.txt",
+      "source_file_sha256": "4ec11afab8f72fe3785d3fcea3fa4a2ef9246dd44cda0193cfd29c3cbeb34f20",
+      "source_line_start": 1,
+      "source_line_end": 1,
+      "source_total_lines": 1,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "4ec11afab8f72fe3785d3fcea3fa4a2ef9246dd44cda0193cfd29c3cbeb34f20",
+      "redacted_excerpt_sha256": "4ec11afab8f72fe3785d3fcea3fa4a2ef9246dd44cda0193cfd29c3cbeb34f20",
+      "excerpt_path": "cases/pilot/BT010/excerpts/E6.txt",
+      "redaction_kinds": []
+    },
+    {
+      "evidence_id": "E7",
+      "source_alias": "machine-status.txt",
+      "source_file_sha256": "a1a94d004bec31e85dfd45c3266b91cb05dd3ccafcdcf17a15d57ee797cca201",
+      "source_line_start": 1,
+      "source_line_end": 2,
+      "source_total_lines": 116,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "7c99acf524fcbb5f374dd9d8dab0625201cab4a6e2d3b5bbff5e67032e115ded",
+      "redacted_excerpt_sha256": "7c99acf524fcbb5f374dd9d8dab0625201cab4a6e2d3b5bbff5e67032e115ded",
+      "excerpt_path": "cases/pilot/BT010/excerpts/E7.txt",
+      "redaction_kinds": []
+    }
+  ],
+  "redaction_policy": "source_excerpts.Redactor; sequential per-case placeholders preserve equality; raw mappings and credential values are never persisted.",
+  "verification_boundary": "Read-only artifact inspection and byte/line provenance; no live deployment, rerun, or revalidation of original Swift authenticity.",
+  "selection_limitations": "Non-contiguous bounded excerpts omit context; absent evidence here is not proof it never existed.",
+  "split_policy": "Development only. Keep related family and incident variants in one split."
+}

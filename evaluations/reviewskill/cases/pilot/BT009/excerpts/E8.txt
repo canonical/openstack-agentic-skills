@@ -1,0 +1,8 @@
+cinder-volume/0*                   active    idle   0        <IP_2>             
+  cinder-volume-ceph/0*            active    idle            <IP_2>             
+cinder-volume/1                    waiting   idle   2        <IP_3>              (workload) Not all relations are ready
+  cinder-volume-ceph/1             active    idle            <IP_3>              
+cinder-volume/2                    active    idle   3        <IP_4>             
+  cinder-volume-ceph/2             active    idle            <IP_4>             
+cinder-volume/3                    active    idle   6        <IP_5>              
+  cinder-volume-ceph/3             active    idle            <IP_5>              

@@ -1,0 +1,5 @@
+2026-10-14 23:48:31,598 - ERROR - [localhost] Command failed: ssh -o ServerAliveInterval=60 -o ServerAliveCountMax=10 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null <HOST_1> -- sunbeam cluster resize
+2026-10-14 23:48:31,598 - ERROR - 1[localhost] STDOUT follows:
+
+2026-10-14 23:48:31,598 - ERROR - 2[localhost] STDERR follows:
+Warning: Permanently added '<HOST_1>' (ED25519) to the list of known hosts.

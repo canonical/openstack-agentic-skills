@@ -1,0 +1,19 @@
+{
+  "schema_version": "0.2",
+  "case_id": "BT005",
+  "task": "bug_triage",
+  "title": "The client lacks a reported volume-backup API option",
+  "packet_type": "curated_current_description",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "reporter_statement",
+      "content": "The reporter says the Cinder V2 API supports forced volume-backup creation through a --force option."
+    },
+    {
+      "id": "E2",
+      "kind": "reporter_statement",
+      "content": "The reporter says OpenStackClient does not support the corresponding argument. The description supplies no client version, command help, error output, API trace, documented parity commitment, or regression history."
+    }
+  ]
+}

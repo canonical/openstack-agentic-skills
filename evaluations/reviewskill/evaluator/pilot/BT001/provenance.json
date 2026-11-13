@@ -1,0 +1,46 @@
+{
+  "schema_version": "0.1",
+  "case_id": "BT001",
+  "origin": "real_public_openstack_ecosystem_bug",
+  "source_url": "https://bugs.launchpad.net/bugs/2170234",
+  "api_url": "https://api.launchpad.net/1.0/bugs/2170234",
+  "source_title": "sunbeam configure sriov excludes VFs belonging to MAAS-tagged PFs",
+  "retrieved_at": "2026-10-23T19:10:24.761776+00:00",
+  "source_created_at": "2026-10-08T18:51:40.400042+00:00",
+  "source_updated_at": "2026-10-14T08:42:04.698765+00:00",
+  "raw_api_sha256": "2f049edccbfdd379892e96ae1611fdca46e07901f2c5fbc2601055499c82fc6a",
+  "source_description_sha256": "de2ef41cd4497418484cbac7e1da8b7530801ee57b22ed38eece20bbbc474706",
+  "source_bytes_distributed": false,
+  "historical_cutoff": null,
+  "selection_policy": "Use only facts from the current description. Curated paraphrase, not original-submission replay. Exclude comments, tracker labels, fixes, and later advisories from model inputs.",
+  "transformations": [
+    "Paraphrased selected factual statements; reported evidence remains attributed.",
+    "Omitted personal names, UUIDs, MAC/IP addresses, hostnames, full package dumps, and unnecessary output.",
+    "Omitted bug IDs, URLs, status, assignee, CVE and advisory labels, and resolution metadata from model inputs.",
+    "Missing information is described as a packet limitation; no claim is made that it was absent from the full bug history."
+  ],
+  "evidence_mapping": [
+    {
+      "evidence_id": "E1",
+      "source_field": "description",
+      "source_section": "Environment"
+    },
+    {
+      "evidence_id": "E2",
+      "source_field": "description",
+      "source_section": "Actual result"
+    },
+    {
+      "evidence_id": "E3",
+      "source_field": "description",
+      "source_section": "Evidence collected on the affected hosts: selection and expansion ordering"
+    },
+    {
+      "evidence_id": "E4",
+      "source_field": "description",
+      "source_section": "Evidence collected: intervention and final description paragraph"
+    }
+  ],
+  "contamination_risk": "Public historical case; not proven unseen by any model. Neutralization does not establish decontamination.",
+  "reference_basis": "The supplied packet only. Eventual tracker resolution is not a grading oracle."
+}

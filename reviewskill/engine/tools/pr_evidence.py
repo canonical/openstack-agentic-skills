@@ -1,0 +1,143 @@
+"""Read-only, exact-revision GitHub PR snapshots. Never check out or execute PR code."""
+import ast
+import hashlib
+import json
+import os
+import re
+import subprocess
+import urllib.request
+from pathlib import Path
+from routing_policy import visibility
+from artifacts import private_directory, write_private
+
+PR_URL = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pull/([1-9][0-9]*)/?\Z")
+SHA = re.compile(r"[0-9a-f]{40}\Z")
+
+
+def parse_url(url):
+    match = PR_URL.fullmatch(url)
+    if not match or any(x in {".", ".."} for x in match.groups()[:2]):
+        raise ValueError("Expected an HTTPS github.com OWNER/REPO/pull/NUMBER URL")
+    return match.groups()
+
+
+def github(path):
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "review-personalities"}
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    request = urllib.request.Request("https://api.github.com/" + path, headers=headers)
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return json.load(response)
+
+
+def metadata(url):
+    owner, repo, number = parse_url(url)
+    data = github(f"repos/{owner}/{repo}/pulls/{number}")
+    for side in ("base", "head"):
+        if not SHA.fullmatch(data[side]["sha"]):
+            raise ValueError("Invalid GitHub revision")
+    return data
+
+
+def git(repo, *args):
+    return subprocess.check_output(
+        ["git", "-c", "core.hooksPath=/dev/null", "-c", "core.sharedRepository=0", "-c", "credential.interactive=false",
+         "-c", "core.pager=cat", "-C", str(repo), *args], stderr=subprocess.PIPE,
+        timeout=180, umask=0o077, env={k: v for k, v in os.environ.items()
+                          if k not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_CONFIG_COUNT"}},
+    )
+
+
+def read_blob(repo, revision, path):
+    record = git(repo, "ls-tree", "-z", revision, "--", path)
+    if not record:
+        return None
+    object_type = record.split(b"\t", 1)[0].split()[1]
+    if object_type != b"blob":
+        # Gitlinks name objects in another repository; never fetch or show them.
+        return {"binary": True, "sha256": hashlib.sha256(record).hexdigest()}
+    data = git(repo, "show", revision + ":" + path)
+    if b"\0" in data:
+        return {"binary": True, "sha256": hashlib.sha256(data).hexdigest()}
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return {"binary": True, "sha256": hashlib.sha256(data).hexdigest()}
+    return {"content": text, "line_count": len(text.splitlines()),
+            "sha256": hashlib.sha256(data).hexdigest()}
+
+
+def imported_context(files, tree):
+    """Resolve one-hop Python imports using tracked paths, without importing code."""
+    wanted = set()
+    modules = {}
+    for path in tree:
+        if path.endswith(".py"):
+            bits = path[:-3].split("/")
+            if bits[-1] == "__init__":
+                bits = bits[:-1]
+            for i in range(len(bits)):
+                modules.setdefault(".".join(bits[i:]), set()).add(path)
+    for entry in files:
+        if not entry["path"].endswith(".py") or "/tests/" in "/" + entry["path"]:
+            continue
+        text = (entry.get("head") or {}).get("content")
+        if text is None:
+            continue
+        try:
+            nodes = ast.walk(ast.parse(text))
+            for node in nodes:
+                names = []
+                if isinstance(node, ast.Import):
+                    names = [alias.name for alias in node.names]
+                elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                    names = [node.module, *(node.module + "." + alias.name for alias in node.names)]
+                for name in names:
+                    wanted.update(modules.get(name, ()))
+        except (SyntaxError, RecursionError):
+            continue
+    return wanted
+
+
+def prepare(url, out, context=(), max_bytes=2_000_000, info=None):
+    owner, repository, number = parse_url(url)
+    info = metadata(url) if info is None else info
+    base, head = info["base"]["sha"], info["head"]["sha"]
+    comparison = github(f"repos/{owner}/{repository}/compare/{base}...{head}")
+    merge_base = comparison["merge_base_commit"]["sha"]
+    if not SHA.fullmatch(merge_base):
+        raise ValueError("Invalid merge base")
+    out = Path(out)
+    private_directory(out, exist_ok=False)
+    bare = out / "repository.git"
+    subprocess.run(["git", "-c", "core.sharedRepository=0", "init", "--bare", str(bare)],
+                   check=True, capture_output=True, umask=0o077)
+    remote = f"https://github.com/{owner}/{repository}.git"
+    git(bare, "fetch", "--depth=1", "--no-tags", remote, base, merge_base,
+        f"refs/pull/{number}/head:refs/review/head")
+    if git(bare, "rev-parse", "refs/review/head").decode().strip() != head:
+        raise ValueError("PR head changed while preparing; no assessment started")
+    paths = git(bare, "diff", "--no-renames", "--name-only", "-z", merge_base, head).decode().split("\0")
+    paths = [path for path in paths if path]
+    files = [{"path": path, "base": read_blob(bare, merge_base, path),
+              "head": read_blob(bare, head, path)} for path in paths]
+    tree = set(filter(None, git(bare, "ls-tree", "-r", "--name-only", "-z", head).decode().split("\0")))
+    for path in context:
+        if path not in tree:
+            raise ValueError("Context must be an exact tracked HEAD path: " + path)
+    extra = (imported_context(files, tree) | set(context)) - set(paths)
+    packet = {"visibility": visibility(info), "task": "pr-review", "url": url, "title": info["title"],
+              "author_description": info.get("body") or "", "base_sha": base,
+              "merge_base_sha": merge_base, "head_sha": head, "files": files,
+              "context": [{"path": path, "head": read_blob(bare, head, path)} for path in sorted(extra)],
+              "diff": git(bare, "diff", "--no-ext-diff", "--no-textconv", "--no-renames",
+                          "--no-color", merge_base, head).decode("utf-8", errors="replace")}
+    encoded = json.dumps(packet, ensure_ascii=False, indent=2).encode()
+    if len(encoded) > max_bytes:
+        raise ValueError(f"Packet is {len(encoded)} bytes; limit {max_bytes}. Increase explicitly; nothing truncated")
+    write_private(out / "packet.json", encoded)
+    write_private(out / "metadata.json", json.dumps({"url": url, "head": head, "base": base,
+        "merge_base": merge_base, "packet_sha256": hashlib.sha256(encoded).hexdigest(),
+        "changed_files": paths, "context_files": sorted(extra)}, indent=2))
+    return packet

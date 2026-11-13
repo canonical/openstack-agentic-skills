@@ -1,0 +1,12 @@
+2026-10-14T22:51:30.006Z [container-agent]     container.restart(service_name)
+2026-10-14T22:51:30.006Z [container-agent]   File "/var/lib/juju/agents/unit-cinder-2/charm/venv/lib/python3.12/site-packages/ops/model.py", line 2621, in restart
+2026-10-14T22:51:30.006Z [container-agent]     self._pebble.restart_services(service_names)
+2026-10-14T22:51:30.006Z [container-agent]   File "/var/lib/juju/agents/unit-cinder-2/charm/venv/lib/python3.12/site-packages/ops/pebble.py", line 2401, in restart_services
+2026-10-14T22:51:30.006Z [container-agent]     return self._services_action('restart', services, timeout, delay)
+2026-10-14T22:51:30.006Z [container-agent]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-10-14T22:51:30.006Z [container-agent]   File "/var/lib/juju/agents/unit-cinder-2/charm/venv/lib/python3.12/site-packages/ops/pebble.py", line 2428, in _services_action
+2026-10-14T22:51:30.006Z [container-agent]     raise ChangeError(change.err, change)
+2026-10-14T22:51:30.006Z [container-agent] ops.pebble.ChangeError: cannot perform the following tasks:
+2026-10-14T22:51:30.006Z [container-agent] - Stop service "wsgi-cinder-api" (cannot stop service: process still running after SIGTERM and SIGKILL)
+2026-10-14T22:51:30.006Z [container-agent] ----- Logs from task 0 -----
+2026-10-14T22:51:30.006Z [container-agent] 2026-10-14T22:51:29Z ERROR cannot stop service: process still running after SIGTERM and SIGKILL

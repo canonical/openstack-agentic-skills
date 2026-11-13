@@ -1,0 +1,110 @@
+{
+  "schema_version": "0.2",
+  "case_id": "BT008",
+  "task": "bug_triage",
+  "title": "Resize ends with a blocked Cinder service after a restart error",
+  "packet_type": "primary_log_excerpts",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "runner.log",
+        "line_start": 3882,
+        "line_end": 3886,
+        "file_total_lines": 8411
+      },
+      "content": "2026-10-14 23:48:31,598 - ERROR - [localhost] Command failed: ssh -o ServerAliveInterval=60 -o ServerAliveCountMax=10 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null <HOST_1> -- sunbeam cluster resize\n2026-10-14 23:48:31,598 - ERROR - 1[localhost] STDOUT follows:\n\n2026-10-14 23:48:31,598 - ERROR - 2[localhost] STDERR follows:\nWarning: Permanently added '<HOST_1>' (ED25519) to the list of known hosts.\r\n"
+    },
+    {
+      "id": "E2",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "remote-cli.log",
+        "line_start": 9055,
+        "line_end": 9055,
+        "file_total_lines": 9057,
+        "column_start": 1,
+        "column_end": 350
+      },
+      "content": "23:48:30,892 sunbeam.steps.openstack WARNING Timed out waiting to deploy OpenStack control plane: TimeoutError('wait timed out after 3599.999997866s\\nStatus(\\n  model=ModelStatus(\\n    name=\\'openstack\\',\\n    type=\\'caas\\',\\n    controller=\\'sunbeam-controller\\',\\n    cloud=\\'fine-adder-k8s\\',\\n    version=\\'3.6.29\\',\\n    region=\\'localhost\\',\\n "
+    },
+    {
+      "id": "E3",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "remote-cli.log",
+        "line_start": 9056,
+        "line_end": 9057,
+        "file_total_lines": 9057
+      },
+      "content": "23:48:30,895 sunbeam.core.common DEBUG Stopping background status update thread\n23:48:30,895 sunbeam.core.common DEBUG Finished running step 'Deploying OpenStack Control Plane'. Result: <ResultType.FAILED: 1>\n"
+    },
+    {
+      "id": "E4",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "cinder.log",
+        "line_start": 210,
+        "line_end": 215,
+        "file_total_lines": 3701
+      },
+      "content": "2026-10-14T22:51:29.995Z [container-agent] 2026-10-14 22:51:29 ERROR juju-log peers:43: Exception raised in section 'Bootstrapping': cannot perform the following tasks:\n2026-10-14T22:51:29.995Z [container-agent] - Stop service \"wsgi-cinder-api\" (cannot stop service: process still running after SIGTERM and SIGKILL)\n2026-10-14T22:51:29.995Z [container-agent] ----- Logs from task 0 -----\n2026-10-14T22:51:29.995Z [container-agent] 2026-10-14T22:51:29Z ERROR cannot stop service: process still running after SIGTERM and SIGKILL\n2026-10-14T22:51:29.995Z [container-agent] -----\n2026-10-14T22:51:30.006Z [container-agent] 2026-10-14 22:51:30 ERROR juju-log peers:43: Traceback (most recent call last):\n"
+    },
+    {
+      "id": "E5",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "cinder.log",
+        "line_start": 264,
+        "line_end": 275,
+        "file_total_lines": 3701
+      },
+      "content": "2026-10-14T22:51:30.006Z [container-agent]     container.restart(service_name)\n2026-10-14T22:51:30.006Z [container-agent]   File \"/var/lib/juju/agents/unit-cinder-2/charm/venv/lib/python3.12/site-packages/ops/model.py\", line 2621, in restart\n2026-10-14T22:51:30.006Z [container-agent]     self._pebble.restart_services(service_names)\n2026-10-14T22:51:30.006Z [container-agent]   File \"/var/lib/juju/agents/unit-cinder-2/charm/venv/lib/python3.12/site-packages/ops/pebble.py\", line 2401, in restart_services\n2026-10-14T22:51:30.006Z [container-agent]     return self._services_action('restart', services, timeout, delay)\n2026-10-14T22:51:30.006Z [container-agent]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n2026-10-14T22:51:30.006Z [container-agent]   File \"/var/lib/juju/agents/unit-cinder-2/charm/venv/lib/python3.12/site-packages/ops/pebble.py\", line 2428, in _services_action\n2026-10-14T22:51:30.006Z [container-agent]     raise ChangeError(change.err, change)\n2026-10-14T22:51:30.006Z [container-agent] ops.pebble.ChangeError: cannot perform the following tasks:\n2026-10-14T22:51:30.006Z [container-agent] - Stop service \"wsgi-cinder-api\" (cannot stop service: process still running after SIGTERM and SIGKILL)\n2026-10-14T22:51:30.006Z [container-agent] ----- Logs from task 0 -----\n2026-10-14T22:51:30.006Z [container-agent] 2026-10-14T22:51:29Z ERROR cannot stop service: process still running after SIGTERM and SIGKILL\n"
+    },
+    {
+      "id": "E6",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "cinder.log",
+        "line_start": 1728,
+        "line_end": 1736,
+        "file_total_lines": 3701
+      },
+      "content": "2026-10-14T22:51:29.958Z [pebble] Service \"wsgi-cinder-api\" still running after SIGTERM and SIGKILL\n2026-10-14T22:51:29.958Z [pebble] Change 58 task (Stop service \"wsgi-cinder-api\") failed: cannot stop service: process still running after SIGTERM and SIGKILL\n2026-10-14T22:51:29.968Z [pebble] GET /v1/notices?after=2026-10-14T22%3A51%3A29.312529789Z&timeout=30s&users=all 645.471588ms 200 (http+unix)\n2026-10-14T22:51:29.968Z [pebble] GET /v1/changes/58/wait?timeout=4.000s 655.521089ms 200 (http+unix)\n2026-10-14T22:51:34.842Z [pebble] Check \"online\" failure 1/3: exit status 1\n2026-10-14T22:51:44.837Z [pebble] Check \"online\" failure 2/3: exit status 1\n2026-10-14T22:51:54.838Z [pebble] Check \"online\" failure 3/3: exit status 1\n2026-10-14T22:51:54.838Z [pebble] Check \"online\" threshold 3 hit, triggering action and recovering\n2026-10-14T22:51:54.838Z [pebble] Change 4 task (Perform exec check \"online\") failed: exit status 1; * apache2 is not running\n"
+    },
+    {
+      "id": "E7",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "cinder.log",
+        "line_start": 373,
+        "line_end": 373,
+        "file_total_lines": 3701
+      },
+      "content": "2026-10-14T22:48:42.087Z [pebble] Service \"wsgi-cinder-api\" starting: /usr/sbin/apache2 -DFOREGROUND -DNO_DETACH\n"
+    },
+    {
+      "id": "E8",
+      "kind": "primary_status_excerpt",
+      "source": {
+        "alias": "status.txt",
+        "line_start": 45,
+        "line_end": 45,
+        "file_total_lines": 241
+      },
+      "content": "cinder/2                       blocked   idle   <IP_1>          (workload) Error in charm (see logs): cannot perform the following tasks:\n"
+    },
+    {
+      "id": "E9",
+      "kind": "primary_status_excerpt",
+      "source": {
+        "alias": "status.txt",
+        "line_start": 1,
+        "line_end": 2,
+        "file_total_lines": 241
+      },
+      "content": "Model      Controller          Cloud/Region              Version  SLA          Timestamp\nopenstack  sunbeam-controller  fine-adder-k8s/localhost  3.6.29   unsupported  00:28:32Z\n"
+    }
+  ]
+}
