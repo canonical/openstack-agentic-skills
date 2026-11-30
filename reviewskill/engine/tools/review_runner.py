@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 
 from jsonschema import Draft202012Validator, ValidationError
 
-from pr_evidence import metadata, prepare
+from pr_evidence import comparison, metadata, prepare
 from opencode_server import private_server, verify_local_provider, verify_hosted_route
 from assessment import check_evidence_refs
 from evidence_version import version_identity, version_lines, finding_link
@@ -191,15 +191,17 @@ def local_endpoint(settings):
     return endpoint
 
 
-def isolated_environment(directory, local=False, sensitive=False):
+def isolated_environment(directory, local=False, sensitive=False, isolated=False):
     env = os.environ.copy()
-    if local or sensitive:
+    if local or sensitive or isolated:
         # Unrelated credentials and OpenCode overrides must not
         # enter an isolated assessment. Keep only required process settings.
         env = {key: value for key, value in env.items()
                if key in {'PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'TMPDIR'}
-               or (sensitive and not local and key in {'OPENROUTER_API_KEY', 'SSL_CERT_FILE',
-                   'SSL_CERT_DIR', 'REQUESTS_CA_BUNDLE', 'CURL_CA_BUNDLE', 'NODE_EXTRA_CA_CERTS'})}
+               or ((sensitive or isolated) and not local and key in {'OPENROUTER_API_KEY', 'SSL_CERT_FILE',
+                   'SSL_CERT_DIR', 'REQUESTS_CA_BUNDLE', 'CURL_CA_BUNDLE', 'NODE_EXTRA_CA_CERTS'})
+               or (isolated and not sensitive and key.lower() in
+                   {'http_proxy', 'https_proxy', 'all_proxy', 'no_proxy'})}
         for kind in ('CONFIG', 'DATA', 'CACHE', 'STATE'):
             target = directory / kind.lower()
             private_directory(target, exist_ok=True)
@@ -284,7 +286,7 @@ def validate_assessment(value, task, packet, personality, schema):
 
 
 def assess(task, packet, personality, model, out, config=None, variant="current", timeout=900,
-           executable="opencode"):
+           executable="opencode", isolated=False):
     check_stop()
     settings = model_settings(model, config or configuration())
     if task == "pr-review":
@@ -320,7 +322,8 @@ def assess(task, packet, personality, model, out, config=None, variant="current"
         with tempfile.TemporaryDirectory(prefix="review-assessment-") as tmp:
             sandbox = Path(tmp)
             env = isolated_environment(sandbox, local=local_endpoint(settings) is not None,
-                                       sensitive=task == "pr-review" and packet.get("visibility") != "public")
+                                       sensitive=task == "pr-review" and packet.get("visibility") != "public",
+                                       isolated=isolated)
             private_directory(sandbox / ".opencode", exist_ok=False)
             write_private(sandbox / ".opencode/opencode.json", json.dumps(native))
             write_private(sandbox / "payload.txt", text)
@@ -419,10 +422,13 @@ def validate_roles(roles, config, model=None):
         model_settings(model or config['roles'][role], config)
 
 
-def review_pr(url, out, config=None, context=(), roles=ROLES, timeout=900, public_only=False):
+def review_pr(url, out, config=None, context=(), roles=ROLES, timeout=900,
+              public_only=False, expected_head=None, isolated=False):
     config = config or configuration()
     validate_roles(roles, config)
     info = metadata(url)
+    if expected_head is not None and info["head"]["sha"] != expected_head:
+        raise ValueError("PR head does not match the requested revision")
     scope = visibility(info)
     if public_only and scope != 'public':
         raise ValueError('The coordinator wrapper supports public PRs only; use the direct '
@@ -432,22 +438,30 @@ def review_pr(url, out, config=None, context=(), roles=ROLES, timeout=900, publi
     out = Path(out).resolve()
     private_directory(out, exist_ok=False)
     packet = prepare(url, out / "snapshot", context, config["max_packet_bytes"], info=info)
+    pinned_comparison = comparison(url, info, packet['merge_base_sha'])
     check_stop()
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(roles))) as pool:
         jobs = [pool.submit(assess, "pr-review", packet, role, config["roles"][role],
-                            out / role, config, "current", timeout) for role in roles]
+                            out / role, config, "current", timeout, isolated=isolated) for role in roles]
         results = [job.result() for job in jobs]
+    head_status = {'snapshot': packet['head_sha'], 'unchanged': None,
+                   'comparison': pinned_comparison, 'comparison_unchanged': None}
     try:
-        current = metadata(url)["head"]["sha"]
-        head_status = {"snapshot": packet["head_sha"], "current": current,
-                       "unchanged": current == packet["head_sha"]}
+        current = metadata(url)
+        head_status.update(current=current['head']['sha'],
+                           unchanged=current['head']['sha'] == packet['head_sha'])
+        current_comparison = comparison(url, current)
+        # A three-dot diff depends on the merge base and head, not an
+        # unrelated advance of the base tip retained for provenance.
+        diff_fields = ('head_sha', 'merge_base_sha', 'base_ref', 'base_repository')
+        same_diff = all(current_comparison[key] == pinned_comparison[key] for key in diff_fields)
+        head_status.update(current_comparison=current_comparison, comparison_unchanged=same_diff)
     except Exception as error:
-        head_status = {"snapshot": packet["head_sha"], "unchanged": None,
-                       "error": "Could not recheck PR head: " + type(error).__name__}
+        head_status['error'] = 'Could not recheck PR comparison: ' + type(error).__name__
     write_private(out / "head-check.json", json.dumps(head_status, indent=2))
     comment = render_comment(packet, results, out)
-    if head_status["unchanged"] is not True:
-        comment = "**PR head changed or could not be rechecked; this draft applies only to the pinned snapshot.**\n\n" + comment
+    if head_status["comparison_unchanged"] is not True:
+        comment = "**PR comparison changed or could not be rechecked; this draft applies only to the pinned snapshot.**\n\n" + comment
     write_private(out / "comment.md", comment)
     write_private(out / "results.json", json.dumps(results, indent=2))
     return results, head_status
@@ -601,12 +615,12 @@ def main():
             results, head = review_pr(args.url, out, config, public_only=True)
             print((out / "comment.md").read_text())
             print("Artifacts: " + str(out), file=sys.stderr)
-            sys.exit(any(r["status"] != "valid" for r in results) or head["unchanged"] is not True)
+            sys.exit(any(r["status"] != "valid" for r in results) or head["comparison_unchanged"] is not True)
         out = args.out or runs_root() / ("pr-" + uuid.uuid4().hex)
         results, head = review_pr(args.url, out, config, args.context, args.roles, args.timeout)
         print((out / "comment.md").read_text())
         print("Artifacts: " + str(out), file=sys.stderr)
-        sys.exit(any(r["status"] != "valid" for r in results) or head["unchanged"] is not True)
+        sys.exit(any(r["status"] != "valid" for r in results) or head["comparison_unchanged"] is not True)
 
 
 if __name__ == "__main__":
