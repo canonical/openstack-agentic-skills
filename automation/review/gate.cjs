@@ -63,7 +63,9 @@ async function admit({api, context, inputs = {}, receipt = null, phase = 'prepar
   if (!request) return deny('No supported review request.');
   if (!Number.isSafeInteger(request.pr) || request.pr <= 0) throw new Error('Invalid PR number');
   const retry = Number(context.runAttempt) > 1;
-  if ((retry || phase === 'execute') && !receipt) {
+  // Full reruns discard earlier artifacts. Only an immutable head from the
+  // original event can replace a missing receipt; never follow the live head.
+  if (!receipt && (phase === 'execute' || (retry && !SHA.test(request.head || '')))) {
     return deny('Pinned request missing; post a fresh review command.');
   }
   if (!retry && phase === 'prepare' && receipt) throw new Error('Unexpected admission receipt');
@@ -127,7 +129,7 @@ async function admit({api, context, inputs = {}, receipt = null, phase = 'prepar
 
 async function main({api, context, inputs, core, phase, receiptPath}) {
   let receipt = null;
-  if (phase === 'execute' || Number(context.runAttempt) > 1) {
+  if (phase === 'execute' || (Number(context.runAttempt) > 1 && fs.existsSync(receiptPath))) {
     const stat = fs.lstatSync(receiptPath);
     if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 4096) throw new Error('Invalid admission file');
     receipt = JSON.parse(fs.readFileSync(receiptPath, 'utf8'));
@@ -139,7 +141,7 @@ async function main({api, context, inputs, core, phase, receiptPath}) {
     const serialized = JSON.stringify(result.receipt);
     core.setOutput('number', String(result.receipt.pr));
     core.setOutput('head', result.receipt.head);
-    if (phase === 'prepare' && Number(context.runAttempt) === 1) {
+    if (phase === 'prepare' && !receipt) {
       fs.mkdirSync(path.dirname(receiptPath), {recursive: true, mode: 0o700});
       fs.writeFileSync(receiptPath, serialized + '\n', {mode: 0o600, flag: 'wx'});
     }

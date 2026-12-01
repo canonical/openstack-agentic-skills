@@ -37,14 +37,15 @@ review commands for their current commit. Each new push receives a fresh
 notice; duplicate events for the same commit do not repeat it. Notices
 never authorize a review.
 
-Each admitted run retains a small `review-admission` artifact for 14 days.
-GitHub reruns reuse its original SHA and recheck the original actor, rerun
-initiator, author policy, command and current head. A missing or expired
-receipt requires a fresh command. Use **Re-run all jobs** or a fresh
-`/review FULL_HEAD_SHA` comment. Partial reruns are rejected before evidence
-collection or inference because gh-aw retains the earlier activation's
-artifact names. Full reruns recheck admission and produce a fresh artifact
-prefix. Pending executions and retries reject a deleted or edited command.
+Each admitted attempt retains a small `review-admission` artifact for 14
+days. GitHub full reruns remove earlier artifacts. Preparation rebuilds the
+receipt from the original event's full head SHA and rechecks the original
+actor, rerun initiator, author policy, command and current head. Commands
+without a SHA require a fresh command when the receipt is missing. Use
+**Re-run all jobs** or a fresh `/review FULL_HEAD_SHA` comment. Partial
+reruns are rejected before evidence collection or inference because gh-aw
+retains the earlier activation's artifact names. Full reruns recheck
+admission and produce a fresh artifact prefix. Pending executions and retries reject a deleted or edited command.
 Status and denial reasons appear in the Actions logs; the gate does not post
 comments or labels.
 
@@ -70,8 +71,8 @@ for provider errors. Raw exception messages and model responses remain in
 temporary evidence. Failures before role results are
 assembled retain a small failure report, including an HTTP status when
 available. Inference cancellation stops child commands and removes
-unpublished temporary evidence. Attempt-specific names preserve reports
-from earlier attempts without blocking publication on full reruns. The compiler
+unpublished temporary evidence. Attempt-specific names avoid upload conflicts on partial retries. GitHub
+full reruns replace earlier artifacts, so download reports before rerunning. The compiler
 also retains standard diagnostic artifacts, including the `agent` bundle,
 according to repository retention settings. Raw review packets,
 bare Git repositories, model responses and OpenCode databases live in
