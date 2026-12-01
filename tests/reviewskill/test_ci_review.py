@@ -60,7 +60,11 @@ class CIReviewTests(unittest.TestCase):
                               (ci.ReportTooLarge('DO_NOT_EXPORT_SOURCE_OR_KEY'),
                                {'code': 'review_execution_failed', 'exception_type': 'ReportTooLarge'}),
                               (HTTPError('https://private.invalid/', 403, 'DO_NOT_EXPORT_SOURCE_OR_KEY', None, None),
-                               {'code': 'review_execution_failed', 'exception_type': 'HTTPError', 'http_status': 403})):
+                               {'code': 'review_execution_failed', 'exception_type': 'HTTPError', 'http_status': 403}),
+                              (HTTPError('https://api.github.com/repos/example/repo/pulls/1', 403,
+                                         'DO_NOT_EXPORT_SOURCE_OR_KEY', {'X-RateLimit-Remaining': '0'}, None),
+                               {'code': 'review_execution_failed', 'exception_type': 'HTTPError', 'http_status': 403,
+                                'rate_limit_remaining': 0})):
             with self.subTest(error=type(error).__name__), tempfile.TemporaryDirectory() as tmp:
                 report = Path(tmp)/'report.json'
                 arguments = ['review', '--repository', 'example/repo', '--number', '1',

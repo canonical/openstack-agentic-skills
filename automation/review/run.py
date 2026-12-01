@@ -177,6 +177,10 @@ def main():
                 http_status = getattr(error, 'code', None)
                 if type(http_status) is int and 100 <= http_status <= 599:
                     failure['failure']['http_status'] = http_status
+                    headers = getattr(error, 'headers', None) or {}
+                    remaining = headers.get('X-RateLimit-Remaining', '')
+                    if isinstance(remaining, str) and re.fullmatch(r'[0-9]{1,10}', remaining):
+                        failure['failure']['rate_limit_remaining'] = int(remaining)
                 content = json.dumps(failure, indent=2) + '\n'
                 if len(content.encode()) > MAX_REPORT_BYTES:
                     raise ValueError('Failure report exceeds the report limit')
