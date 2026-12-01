@@ -27,7 +27,7 @@ on:
       uses: actions/checkout@v7.0.1
       with:
         repository: canonical/openstack-agentic-skills
-        ref: b527e39c2c22d442ce0d7a924c6f2b54cdb8bb3e
+        ref: a37cabbb2c086733858a955466f5a33fa84a5ca3
         path: .review-admission
         persist-credentials: false
     - name: Restore the original approved revision on rerun
@@ -86,7 +86,7 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           repository: canonical/openstack-agentic-skills
-          ref: b527e39c2c22d442ce0d7a924c6f2b54cdb8bb3e
+          ref: a37cabbb2c086733858a955466f5a33fa84a5ca3
           path: .review-notice
           persist-credentials: false
       - name: Explain maintainer approval for contributor PRs
@@ -126,7 +126,8 @@ safe-outputs:
   activation-comments: false
   report-failure-as-issue: false
   report-failed-jobs: false
-  report-incomplete: false
+  report-incomplete:
+    create-issue: false
   noop:
     report-as-issue: false
   report-missing-tool:
@@ -138,7 +139,7 @@ steps:
     uses: actions/checkout@v7.0.1
     with:
       repository: canonical/openstack-agentic-skills
-      ref: b527e39c2c22d442ce0d7a924c6f2b54cdb8bb3e
+      ref: a37cabbb2c086733858a955466f5a33fa84a5ca3
       path: .review-tooling
       persist-credentials: false
   - name: Prepare Python runtime

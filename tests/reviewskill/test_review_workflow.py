@@ -38,6 +38,20 @@ class ReviewWorkflowTests(unittest.TestCase):
         self.assertNotIn('create_issue', lock)
         self.assertNotIn('add_comment', lock)
 
+    def test_incomplete_reports_have_a_read_only_handler_and_still_fail(self):
+        lock = (ROOT / '.github/workflows/review.lock.yml').read_text()
+        line = re.search(r'(?m)^          GH_AW_SAFE_OUTPUTS_HANDLER_CONFIG: (.+)$', lock)
+        self.assertIsNotNone(line)
+        config = json.loads(json.loads(line[1]))
+        self.assertIn('report_incomplete', config)
+        self.assertNotIn('create_report_incomplete_issue', config)
+        failure = next(step for step in re.split(r'(?m)^      - ', lock)
+                       if 'name: Handle agent failure\n' in step)
+        self.assertNotIn('continue-on-error: true', failure)
+        record = next(step for step in re.split(r'(?m)^      - ', lock)
+                      if 'name: Record incomplete\n' in step)
+        self.assertIn('GH_AW_REPORT_INCOMPLETE_CREATE_ISSUE: "false"', record)
+
     def test_gate_precedes_inference_and_passes_only_the_admitted_head(self):
         lock = (ROOT / '.github/workflows/review.lock.yml').read_text()
         self.assertIn("needs.pre_activation.outputs.review_allowed == 'true'", lock)
