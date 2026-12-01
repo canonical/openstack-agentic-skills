@@ -37,17 +37,23 @@ review commands for their current commit. Each new push receives a fresh
 notice; duplicate events for the same commit do not repeat it. Notices
 never authorize a review.
 
-Each admitted run retains a small `review-admission` artifact for 14 days.
-GitHub reruns reuse its original SHA and recheck the original actor, rerun
-initiator, author policy, command and current head. A missing or expired
-receipt requires a fresh command. Failed-job reruns recheck admission in the
-agent job immediately before inference, even if the admission job is not
-rerun. Pending executions and retries reject a deleted or edited command. Status and denial
-reasons appear in the Actions logs; the gate does not post comments or labels.
+Each admitted attempt retains a small `review-admission` artifact for 14
+days. GitHub full reruns remove earlier artifacts. Preparation rebuilds the
+receipt from the original event's full head SHA and rechecks the original
+actor, rerun initiator, author policy, command and current head. Commands
+without a SHA require a fresh command when the receipt is missing. Use
+**Re-run all jobs** or a fresh `/review FULL_HEAD_SHA` comment. Partial
+reruns are rejected before evidence collection or inference because gh-aw
+retains the earlier activation's artifact names. Full reruns recheck
+admission and produce a fresh artifact prefix. Pending executions and retries reject a deleted or edited command.
+Status and denial reasons appear in the Actions logs; the gate does not post
+comments or labels.
 
-`public-default` uses the centrally pinned engine configuration. Public
-fork PRs are supported when both repositories have affirmative public
-metadata. Private, internal, missing-head and unknown-visibility PRs are
+`public-default` uses the centrally pinned engine configuration. CI requests
+strict JSON Schema output and requires routing to providers that support
+the requested parameters. Local schema, source-reference and completion
+checks still apply to every response. Public fork PRs are supported when
+both repositories have affirmative public metadata. Private, internal, missing-head and unknown-visibility PRs are
 rejected before source collection. The runner checks the requested head
 before collection and detects a head moving during collection. Reports
 identify the head, base and merge-base SHAs, target branch and repository.
@@ -60,9 +66,13 @@ Findings still require human review.
 The authoritative report is `review-report.json` in the artifact named
 `review-report-RUN_ID-RUN_ATTEMPT`, capped at 128 KiB. Publication must
 succeed for the job to pass. Failed roles include a failure code and
-exception class in the report and logs; raw exception messages and model
-responses remain in temporary evidence. Attempt-specific names preserve partial
-reports and let retried agent jobs publish their new result. The compiler
+exception class in the report and logs, with numeric HTTP status codes
+for provider errors. Raw exception messages and model responses remain in
+temporary evidence. Failures before role results are
+assembled retain a small failure report, including an HTTP status when
+available. Inference cancellation stops child commands and removes
+unpublished temporary evidence. Attempt-specific names avoid upload conflicts on partial retries. GitHub
+full reruns replace earlier artifacts, so download reports before rerunning. The compiler
 also retains standard diagnostic artifacts, including the `agent` bundle,
 according to repository retention settings. Raw review packets,
 bare Git repositories, model responses and OpenCode databases live in

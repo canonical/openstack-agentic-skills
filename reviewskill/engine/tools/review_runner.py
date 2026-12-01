@@ -233,7 +233,7 @@ def isolated_environment(directory, local=False, sensitive=False, isolated=False
     return env
 
 
-def runtime_config(settings, sensitive=False):
+def runtime_config(settings, sensitive=False, schema=None):
     provider, model = settings["id"].split("/", 1)
     endpoint = local_endpoint(settings)
     deny = [{"action": "*", "resource": "*", "effect": "deny"}]
@@ -244,6 +244,12 @@ def runtime_config(settings, sensitive=False):
         body["provider"] = copy.deepcopy(settings["provider_routing"])
     if endpoint and 'enable_thinking' in settings:
         body['chat_template_kwargs'] = {'enable_thinking': settings['enable_thinking']}
+    if schema is not None:
+        if provider != 'openrouter' or endpoint:
+            raise ValueError('Schema-constrained reviews require OpenRouter')
+        body['response_format'] = {'type': 'json_schema', 'json_schema': {
+            'name': 'review_assessment', 'strict': True, 'schema': copy.deepcopy(schema)}}
+        body.setdefault('provider', {})['require_parameters'] = True
     native = {"agents": {"assessment": {"mode": "primary", "description": "Packet-only assessment",
         "system": "Follow the supplied common rules, personality, task and output schema. Return only JSON. Use no tools.",
         "permissions": deny}}, "permissions": deny, "snapshots": False,
@@ -286,8 +292,29 @@ def validate_assessment(value, task, packet, personality, schema):
                 raise ValueError("Finding location is not a valid changed-file source line")
 
 
+def provider_http_status(path):
+    """Retain only a numeric status from OpenCode error events."""
+    status = None
+    try:
+        with Path(path).open() as stream:
+            for line in stream:
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if not isinstance(event, dict) or event.get('type') != 'error':
+                    continue
+                error = event.get('error')
+                value = error.get('status') if isinstance(error, dict) else None
+                if type(value) is int and 400 <= value <= 599:
+                    status = value
+    except OSError:
+        pass
+    return status
+
+
 def assess(task, packet, personality, model, out, config=None, variant="current", timeout=900,
-           executable="opencode", isolated=False):
+           executable="opencode", isolated=False, structured_output=False):
     check_stop()
     settings = model_settings(model, config or configuration())
     if task == "pr-review":
@@ -307,7 +334,8 @@ def assess(task, packet, personality, model, out, config=None, variant="current"
     write_private(out / "packet.json", json.dumps(packet, ensure_ascii=False, indent=2))
     write_private(out / "schema.json", json.dumps(schema, indent=2))
     write_private(out / "version.json", json.dumps(version_identity(task, packet), indent=2))
-    native = runtime_config(settings, sensitive=task == "pr-review" and packet.get("visibility") != "public")
+    native = runtime_config(settings, sensitive=task == "pr-review" and packet.get("visibility") != "public",
+                            schema=schema if structured_output else None)
     write_private(out / "opencode.json", json.dumps(native, indent=2))
     result = {"task": task, "personality": personality, "model": settings["id"],
               "variant": variant, "status": "failed", "source_hashes": hashes,
@@ -349,6 +377,13 @@ def assess(task, packet, personality, model, out, config=None, variant="current"
                 if result["exit_code"] != 0:
                     if result["exit_code"] == "timeout": failure_code = "model_timeout"
                     if result["exit_code"] == "cancelled": failure_code = "cancelled"
+                    if isinstance(result["exit_code"], int):
+                        status = provider_http_status(out / "events.jsonl")
+                        if status is not None:
+                            result['provider_http_status'] = status
+                            failure_code = {401: 'provider_authentication_failed', 403: 'provider_access_denied',
+                                            429: 'provider_rate_limited'}.get(
+                                status, 'provider_unavailable' if status >= 500 else 'provider_request_failed')
                     raise ValueError("OpenCode execution failed: " + str(result["exit_code"]))
                 failure_code = "invalid_event_stream"
                 events = [json.loads(line) for line in (out / "events.jsonl").read_text().splitlines() if line.strip()]
@@ -440,7 +475,7 @@ def validate_roles(roles, config, model=None):
 
 
 def review_pr(url, out, config=None, context=(), roles=ROLES, timeout=900,
-              public_only=False, expected_head=None, isolated=False):
+              public_only=False, expected_head=None, isolated=False, structured_output=False):
     config = config or configuration()
     validate_roles(roles, config)
     info = metadata(url)
@@ -450,8 +485,12 @@ def review_pr(url, out, config=None, context=(), roles=ROLES, timeout=900,
     if public_only and scope != 'public':
         raise ValueError('The coordinator wrapper supports public PRs only; use the direct '
                          'review-pr CLI with an approved route for private PRs')
+    schema = read(ROOT / 'runtime/schemas/pr-assessment.schema.json') if structured_output else None
     for role in roles:
-        require_approved_route(model_settings(config['roles'][role], config), scope)
+        settings = model_settings(config['roles'][role], config)
+        require_approved_route(settings, scope)
+        if structured_output:
+            runtime_config(settings, schema=schema)
     out = Path(out).resolve()
     private_directory(out, exist_ok=False)
     packet = prepare(url, out / "snapshot", context, config["max_packet_bytes"], info=info)
@@ -459,8 +498,10 @@ def review_pr(url, out, config=None, context=(), roles=ROLES, timeout=900,
     check_stop()
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(roles))) as pool:
         jobs = [pool.submit(assess, "pr-review", packet, role, config["roles"][role],
-                            out / role, config, "current", timeout, isolated=isolated) for role in roles]
+                            out / role, config, "current", timeout, isolated=isolated,
+                            structured_output=structured_output) for role in roles]
         results = [job.result() for job in jobs]
+    check_stop()
     head_status = {'snapshot': packet['head_sha'], 'unchanged': None,
                    'comparison': pinned_comparison, 'comparison_unchanged': None}
     try:

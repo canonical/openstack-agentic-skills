@@ -122,11 +122,11 @@ test('edited, moved and deleted commands do not remain approvals', async () => {
   assert.equal((await admit(f)).allowed, false);
 });
 
-test('retries require the original receipt and current permission for both actors', async () => {
+test('retries can rebuild a receipt from an explicit original head and recheck both actors', async () => {
   const f = fixture({kind: 'command', author: 'outsider', body: `/approve review ${HEAD}`});
   const receipt = (await admit(f)).receipt;
   f.context.runAttempt = '2';
-  assert.equal((await admit(f)).allowed, false);
+  assert.equal((await admit(f)).allowed, true);
   assert.equal((await admit({...f, receipt})).allowed, true);
   f.pr.head.sha = NEXT;
   assert.equal((await admit({...f, receipt})).allowed, false);
@@ -179,6 +179,29 @@ test('action entry point writes a private first-attempt receipt and reuses it on
     f.pr.head.sha = NEXT;
     await assert.rejects(main({...f, core, phase: 'execute', receiptPath}), /authorization/);
     fs.unlinkSync(receiptPath);
-    await assert.rejects(main({...f, core, phase: 'prepare', receiptPath}), /ENOENT/);
+    assert.equal((await main({...f, core, phase: 'prepare', receiptPath})).allowed, false);
+  } finally {fs.rmSync(root, {recursive: true, force: true});}
+});
+
+test('full reruns rebuild only pinned requests after GitHub removes earlier artifacts', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'review-gate-'));
+  try {
+    const core = {notice: () => {}, setOutput: () => {}};
+    for (const kind of ['automatic', 'manual', 'command']) {
+      const f = fixture({kind, body: `/review ${HEAD}`}); f.context.runAttempt = '3';
+      const receiptPath = path.join(root, kind, 'request.json');
+      const result = await main({...f, core, phase: 'prepare', receiptPath});
+      assert.equal(result.allowed, true);
+      assert.equal(JSON.parse(fs.readFileSync(receiptPath, 'utf8')).head, HEAD);
+      assert.equal(fs.statSync(receiptPath).mode & 0o777, 0o600);
+      assert.equal((await main({...f, core, phase: 'execute', receiptPath})).allowed, true);
+      fs.unlinkSync(receiptPath); f.pr.head.sha = NEXT;
+      assert.equal((await main({...f, core, phase: 'prepare', receiptPath})).allowed, false);
+      f.pr.head.sha = HEAD; f.context.triggeringActor = 'outsider';
+      assert.equal((await main({...f, core, phase: 'prepare', receiptPath})).allowed, false);
+      await assert.rejects(main({...f, core, phase: 'execute', receiptPath}), /ENOENT/);
+    }
+    const f = fixture({kind: 'command'}); f.context.runAttempt = '2';
+    assert.equal((await main({...f, core, phase: 'prepare', receiptPath: path.join(root, 'missing')})).allowed, false);
   } finally {fs.rmSync(root, {recursive: true, force: true});}
 });

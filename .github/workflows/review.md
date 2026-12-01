@@ -27,15 +27,9 @@ on:
       uses: actions/checkout@v7.0.1
       with:
         repository: canonical/openstack-agentic-skills
-        ref: a37cabbb2c086733858a955466f5a33fa84a5ca3
+        ref: 0dcd55547427a173e2d4949ca2feef93a56bd90f
         path: .review-admission
         persist-credentials: false
-    - name: Restore the original approved revision on rerun
-      if: github.run_attempt != 1
-      uses: actions/download-artifact@v8.0.2
-      with:
-        name: review-admission
-        path: ${{ runner.temp }}/review-admission
     - name: Authorize and pin the review request
       id: review_request
       uses: actions/github-script@v9.0.0
@@ -56,7 +50,7 @@ on:
             core, phase: 'prepare', receiptPath: process.env.RECEIPT_PATH
           });
     - name: Retain the approved revision for retries
-      if: github.run_attempt == 1 && steps.review_request.outputs.allowed == 'true'
+      if: steps.review_request.outputs.allowed == 'true'
       uses: actions/upload-artifact@v7.0.2
       with:
         name: review-admission
@@ -68,6 +62,8 @@ permissions:
   pull-requests: read
 if: needs.pre_activation.outputs.review_allowed == 'true'
 jobs:
+  agent:
+    needs: [activation, pre_activation]
   approval_notice:
     outputs:
       output: ''
@@ -86,7 +82,7 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           repository: canonical/openstack-agentic-skills
-          ref: a37cabbb2c086733858a955466f5a33fa84a5ca3
+          ref: 0dcd55547427a173e2d4949ca2feef93a56bd90f
           path: .review-notice
           persist-credentials: false
       - name: Explain maintainer approval for contributor PRs
@@ -104,6 +100,7 @@ jobs:
             });
   pre-activation:
     outputs:
+      review_preparation_attempt: ${{ github.run_attempt }}
       review_allowed: ${{ steps.review_request.outputs.allowed }}
 checkout: false
 inlined-imports: true
@@ -139,7 +136,7 @@ steps:
     uses: actions/checkout@v7.0.1
     with:
       repository: canonical/openstack-agentic-skills
-      ref: a37cabbb2c086733858a955466f5a33fa84a5ca3
+      ref: 0dcd55547427a173e2d4949ca2feef93a56bd90f
       path: .review-tooling
       persist-credentials: false
   - name: Prepare Python runtime
