@@ -366,8 +366,9 @@ from pathlib import Path
 if sys.argv[1]=='--version': print('fixture-1');sys.exit()
 value=json.loads(Path(os.environ['FIXTURE']).read_text())
 mode=os.environ['FIXTURE_MODE']
+if mode=='invalid-schema': value.pop('summary')
 if sys.argv[1]=='run':
- print(json.dumps({'sessionID':'fixture-session','type':'text','part':{'text':json.dumps(value)}}));sys.exit()
+ print(json.dumps({'sessionID':'fixture-session','type':'text','part':{'text':'{' if mode=='invalid-json' else json.dumps(value)}}));sys.exit()
 model='openrouter/deepseek/deepseek-v4-flash' if mode!='substitution' else 'other/model'
 provider,model=model.split('/',1)
 content=[{'type':'tool'}] if mode=='tool' else [{'type':'text'}]
@@ -382,12 +383,20 @@ print(json.dumps({'info':({'model':{'providerID':provider,'id':model},'tokens':{
             executable.chmod(0o700)
             fixture_path = tmp / 'fixture.json'
             fixture_path.write_text(json.dumps(fixture))
-            for mode in ('valid','substitution','tool','missing-payload','truncated','missing-model'):
+            for mode in ('valid','substitution','tool','missing-payload','truncated','missing-model','invalid-json','invalid-schema'):
                 with self.subTest(mode=mode), patch.object(runner, 'private_server', side_effect=lambda executable, directory, env, agent: nullcontext(('http://fixture', env))), patch.dict(os.environ, {'FIXTURE':str(fixture_path),'FIXTURE_MODE':mode}):
                     out=tmp / mode
                     result=runner.assess('bug-triage',packet,'developer','deepseek-v4-flash',out,
                                          executable=str(executable),timeout=10)
                     self.assertEqual(result['status'],'valid' if mode=='valid' else 'failed')
+                    expected_failure = {'substitution': 'model_mismatch', 'tool': 'unexpected_tool_activity',
+                                        'missing-payload': 'payload_not_verified', 'truncated': 'incomplete_model_output',
+                                        'missing-model': 'invalid_session_metadata', 'invalid-json': 'invalid_assessment_json',
+                                        'invalid-schema': 'invalid_assessment'}
+                    if mode == 'valid':
+                        self.assertNotIn('failure_code', result)
+                    else:
+                        self.assertEqual(result['failure_code'], expected_failure[mode])
                     self.assertTrue((out/'session.json').exists())
                     self.assertTrue((out/'response.txt').exists())
                     self.assertEqual(json.loads((out/'result.json').read_text())['status'],result['status'])
@@ -402,6 +411,7 @@ print(json.dumps({'info':({'model':{'providerID':provider,'id':model},'tokens':{
                 result=runner.assess('bug-triage',evaluation_runtime.packet_for('BT001'),'developer','deepseek-v4-flash',tmp/'out',
                                  executable=str(fake),timeout=0.1)
             self.assertEqual(result['exit_code'],'timeout')
+            self.assertEqual(result['failure_code'], 'model_timeout')
             self.assertEqual(result['status'],'failed')
             self.assertTrue((tmp/'out/result.json').exists())
 
