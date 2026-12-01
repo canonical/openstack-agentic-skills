@@ -319,6 +319,7 @@ def assess(task, packet, personality, model, out, config=None, variant="current"
                   "tools/assessment.py", "tools/artifacts.py", "tools/routing_policy.py",
                   "tools/evidence_version.py", "tools/lifecycle.py", "config/review.json", "uv.lock", "package.json")}}
     start = time.monotonic()
+    failure_code = "runtime_startup_failed"
     try:
         with tempfile.TemporaryDirectory(prefix="review-assessment-") as tmp:
             sandbox = Path(tmp)
@@ -331,6 +332,7 @@ def assess(task, packet, personality, model, out, config=None, variant="current"
             result["opencode_version"] = subprocess.check_output([executable, "--version"],
                 cwd=sandbox, env=env, timeout=15, text=True).strip()
             with private_server(executable, sandbox, env, "assessment") as (server_url, client_env):
+                failure_code = "route_verification_failed"
                 if local_endpoint(settings):
                     routing = verify_local_provider(server_url, sandbox, client_env,
                                                     settings['local_base_url'],
@@ -339,12 +341,16 @@ def assess(task, packet, personality, model, out, config=None, variant="current"
                 elif task == 'pr-review' and packet.get('visibility') != 'public':
                     routing = verify_hosted_route(server_url, sandbox, client_env, settings)
                     write_private(out / 'routing.json', json.dumps(routing, indent=2))
+                failure_code = "model_command_failed"
                 result["exit_code"] = command([executable, "run", "--server", server_url, "--model", settings["id"],
                     "--agent", "assessment", "--format", "json", "--title", "Review " + personality,
                     "--file", str(sandbox / "payload.txt"), "Assess the attached packet. Return only the required JSON."],
                     sandbox, client_env, out / "events.jsonl", out / "stderr.txt", timeout)
                 if result["exit_code"] != 0:
+                    if result["exit_code"] == "timeout": failure_code = "model_timeout"
+                    if result["exit_code"] == "cancelled": failure_code = "cancelled"
                     raise ValueError("OpenCode execution failed: " + str(result["exit_code"]))
+                failure_code = "invalid_event_stream"
                 events = [json.loads(line) for line in (out / "events.jsonl").read_text().splitlines() if line.strip()]
                 ids = {e["sessionID"] for e in events if e.get("sessionID")}
                 if len(ids) != 1:
@@ -352,17 +358,21 @@ def assess(task, packet, personality, model, out, config=None, variant="current"
                 result["session_id"] = sid = ids.pop()
                 response = "".join(e["part"]["text"] for e in events if e.get("type") == "text")
                 write_private(out / "response.txt", response)
+                failure_code = "session_export_failed"
                 code = command([executable, "session", "export", "--server", server_url, sid], sandbox, client_env,
                     out / "session.json", out / "export-stderr.txt", min(timeout, 60))
                 if code != 0:
                     raise ValueError("Could not verify actual session/model")
+            failure_code = "invalid_session_metadata"
             session = read(out / "session.json")
             actual = session["info"]["model"]
             actual_id = actual["providerID"] + "/" + actual["id"]
             result.update(actual_model=actual_id, tokens=session["info"].get("tokens", {}),
                           cost=session["info"].get("cost"))
+            failure_code = "model_mismatch"
             if actual_id != settings["id"]:
                 raise ValueError("Model substitution detected")
+            failure_code = "payload_not_verified"
             user_text = [m["text"] for m in session["messages"] if m["type"] == "user"]
             decoded = []
             for item in user_text:
@@ -378,17 +388,23 @@ def assess(task, packet, personality, model, out, config=None, variant="current"
             result["finish"] = assistants[-1].get("finish") if assistants else None
             result["tool_actions"] = [c.get("type") for m in assistants for c in m.get("content", [])
                                       if c.get("type") not in {"text", "reasoning"}]
+            failure_code = "unexpected_tool_activity"
             if result["tool_actions"]:
                 raise ValueError("Unexpected tool activity in packet-only assessment")
+            failure_code = "incomplete_model_output"
             if result["finish"] != "stop":
                 raise ValueError("Incomplete model output: " + str(result["finish"]))
+            failure_code = "invalid_assessment_json"
             value = json.loads(response)
             result["raw_json_only"] = True
             write_private(out / "assessment.json", json.dumps(value, indent=2))
+            failure_code = "invalid_assessment"
             validate_assessment(value, task, packet, personality, schema)
             result["status"] = "valid"
     except (ValueError, OSError, subprocess.SubprocessError, ValidationError, KeyError, TypeError) as error:
         result["error"] = str(error)
+        result["failure_code"] = failure_code
+        result["error_type"] = type(error).__name__
     finally:
         result["elapsed_seconds"] = time.monotonic() - start
         write_private(out / "result.json", json.dumps(result, indent=2))

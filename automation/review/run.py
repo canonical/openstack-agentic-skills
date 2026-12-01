@@ -73,6 +73,11 @@ def execute(repository, number, head, profile, report, check_only=False):
                 role = {key: result[key] for key in ('personality', 'model', 'status')}
                 if result['status'] == 'valid':
                     role['assessment'] = runner.read(Path(result['artifact_dir']) / 'assessment.json')
+                else:
+                    # Classification is assigned by the trusted runner, never copied
+                    # from model text or exception messages containing source data.
+                    role['failure'] = {'code': result.get('failure_code', 'unclassified_failure'),
+                                       'exception_type': result.get('error_type', 'UnknownError')}
                 roles.append(role)
             value = {'repository': repository, 'pr': int(number), 'head_sha': head,
                      'profile': profile, 'complete': complete,
@@ -90,6 +95,10 @@ def execute(repository, number, head, profile, report, check_only=False):
                 raise ValueError('Report exceeds 128 KiB; refusing artifact publication')
             private_directory(report.parent, exist_ok=True)
             write_private(report, content)
+            for role in roles:
+                if role['status'] != 'valid':
+                    failure = role['failure']
+                    print(f"{role['personality']}: {failure['code']} ({failure['exception_type']})", file=sys.stderr)
             return 0 if complete else 1
     finally:
         os.environ.clear()
@@ -122,7 +131,11 @@ def main():
         print(f'Review refused or failed ({type(error).__name__}); no successful review claimed.',
               file=sys.stderr)
         return 1
-    print('Public PR preflight passed.' if args.check_only else 'Review report written.')
+    if args.check_only:
+        print('Public PR preflight passed.')
+    else:
+        print('Review report written.' if status == 0 else
+              'Incomplete review report written; assessments failed or the comparison changed.')
     return status
 
 

@@ -59,7 +59,9 @@ Findings still require human review.
 
 The authoritative report is `review-report.json` in the artifact named
 `review-report-RUN_ID-RUN_ATTEMPT`, capped at 128 KiB. Publication must
-succeed for the job to pass. Attempt-specific names preserve partial
+succeed for the job to pass. Failed roles include a failure code and
+exception class in the report and logs; raw exception messages and model
+responses remain in temporary evidence. Attempt-specific names preserve partial
 reports and let retried agent jobs publish their new result. The compiler
 also retains standard diagnostic artifacts, including the `agent` bundle,
 according to repository retention settings. Raw review packets,

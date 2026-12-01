@@ -2,6 +2,8 @@
 import copy
 import importlib.util
 import json
+import io
+from contextlib import redirect_stderr
 import os
 from pathlib import Path
 import sys
@@ -93,10 +95,13 @@ class CIReviewTests(unittest.TestCase):
                         (directory / 'assessment.json').write_text('{"summary":"Fixture assessment"}')
                         (directory / 'raw-secret.log').write_text('DO_NOT_EXPORT_RAW_EVIDENCE')
                         results.append({'personality': role, 'model': 'fixture/model',
-                                        'status': status, 'artifact_dir': str(directory)})
+                                        'status': status, 'artifact_dir': str(directory),
+                                        'failure_code': 'invalid_assessment',
+                                        'error_type': 'ValidationError', 'error': 'DO_NOT_EXPORT_RAW_EVIDENCE'})
                     return results, {'unchanged': unchanged, 'comparison_unchanged': unchanged,
                                      'comparison': COMPARISON}
-                with patch.object(ci.runner, 'metadata', return_value=info()), \
+                log = io.StringIO()
+                with redirect_stderr(log), patch.object(ci.runner, 'metadata', return_value=info()), \
                         patch.object(ci.runner, 'review_pr', side_effect=review), \
                         patch.dict(os.environ, {'OPENROUTER_API_KEY': 'synthetic-key', 'GH_TOKEN': 'synthetic-token',
                                                 'NODE_OPTIONS': 'synthetic', 'OPENCODE_CONFIG': 'synthetic'}):
@@ -106,7 +111,16 @@ class CIReviewTests(unittest.TestCase):
                 value = json.loads(report.read_text())
                 self.assertEqual(result, 0 if status == 'valid' and unchanged is True else 1)
                 self.assertEqual(value['complete'], result == 0)
+                if status == 'failed':
+                    self.assertTrue(all(role['failure'] == {'code': 'invalid_assessment',
+                                                           'exception_type': 'ValidationError'}
+                                        for role in value['roles']))
+                else:
+                    self.assertTrue(all('failure' not in role for role in value['roles']))
                 self.assertNotIn('DO_NOT_EXPORT_RAW_EVIDENCE', report.read_text())
+                self.assertNotIn('DO_NOT_EXPORT_RAW_EVIDENCE', log.getvalue())
+                if status == 'failed':
+                    self.assertIn('invalid_assessment (ValidationError)', log.getvalue())
                 self.assertNotIn('artifact_dir', report.read_text())
                 self.assertEqual(report.stat().st_mode & 0o777, 0o600)
                 self.assertEqual(list(report.parent.iterdir()), [report])
