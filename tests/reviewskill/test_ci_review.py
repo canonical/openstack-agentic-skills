@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -28,6 +29,25 @@ def info(private=False):
 
 
 class CIReviewTests(unittest.TestCase):
+    def test_workflow_completion_requires_a_successful_review_and_submission(self):
+        arguments = ['review', '--repository', 'example/repo', '--number', '1',
+                     '--head', HEAD, '--gh-aw-completion']
+        for status, check_only, raises, expected in (
+                (0, False, False, 0), (1, False, False, 1),
+                (0, True, False, 0), (0, False, True, 1)):
+            with self.subTest(status=status, check_only=check_only, raises=raises), \
+                    patch.object(sys, 'argv', arguments + (['--check-only'] if check_only else [])), \
+                    patch.object(ci, 'execute', return_value=status), \
+                    patch('subprocess.run', side_effect=subprocess.CalledProcessError(1, 'safeoutputs')
+                          if raises else None) as submit:
+                self.assertEqual(ci.main(), expected)
+                if status == 0 and not check_only:
+                    submit.assert_called_once_with(
+                        ['safeoutputs', 'noop', json.dumps({'message': 'Review report written; findings are in the report artifact.'})],
+                        check=True, capture_output=True)
+                else:
+                    submit.assert_not_called()
+
     def test_input_boundary(self):
         self.assertEqual(ci.target('example/repo', '1', HEAD, 'public-default'), URL)
         for repository, number, head, profile in (
