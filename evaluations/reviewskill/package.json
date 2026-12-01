@@ -10,7 +10,7 @@
     "bench:screen": "node benchmarks/run.mjs model-screening.json 3"
   },
   "devDependencies": {
-    "promptfoo": "0.125.1",
+    "promptfoo": "0.126.0",
     "@opencode/plugin": "2.0.25"
   }
 }
