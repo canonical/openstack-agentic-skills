@@ -292,6 +292,27 @@ def validate_assessment(value, task, packet, personality, schema):
                 raise ValueError("Finding location is not a valid changed-file source line")
 
 
+def provider_http_status(path):
+    """Retain only a numeric status from OpenCode error events."""
+    status = None
+    try:
+        with Path(path).open() as stream:
+            for line in stream:
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if not isinstance(event, dict) or event.get('type') != 'error':
+                    continue
+                error = event.get('error')
+                value = error.get('status') if isinstance(error, dict) else None
+                if type(value) is int and 400 <= value <= 599:
+                    status = value
+    except OSError:
+        pass
+    return status
+
+
 def assess(task, packet, personality, model, out, config=None, variant="current", timeout=900,
            executable="opencode", isolated=False, structured_output=False):
     check_stop()
@@ -356,6 +377,13 @@ def assess(task, packet, personality, model, out, config=None, variant="current"
                 if result["exit_code"] != 0:
                     if result["exit_code"] == "timeout": failure_code = "model_timeout"
                     if result["exit_code"] == "cancelled": failure_code = "cancelled"
+                    if isinstance(result["exit_code"], int):
+                        status = provider_http_status(out / "events.jsonl")
+                        if status is not None:
+                            result['provider_http_status'] = status
+                            failure_code = {401: 'provider_authentication_failed', 403: 'provider_access_denied',
+                                            429: 'provider_rate_limited'}.get(
+                                status, 'provider_unavailable' if status >= 500 else 'provider_request_failed')
                     raise ValueError("OpenCode execution failed: " + str(result["exit_code"]))
                 failure_code = "invalid_event_stream"
                 events = [json.loads(line) for line in (out / "events.jsonl").read_text().splitlines() if line.strip()]

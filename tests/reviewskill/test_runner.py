@@ -421,6 +421,36 @@ print(json.dumps({'info':({'model':{'providerID':provider,'id':model},'tokens':{
                     self.assertTrue((out/'response.txt').exists())
                     self.assertEqual(json.loads((out/'result.json').read_text())['status'],result['status'])
 
+    def test_provider_http_failures_are_classified_without_exporting_response_text(self):
+        script = """#!/usr/bin/env python3
+import json, os, sys
+if sys.argv[1] == '--version':
+ print('fixture-1'); sys.exit()
+assert sys.argv[1] == 'run'
+print(json.dumps({'type': 'error', 'error': {'type': 'APIError',
+ 'status': json.loads(os.environ['STATUS']), 'message': 'DO_NOT_EXPORT_PROVIDER_PAYLOAD',
+ 'response': 'DO_NOT_EXPORT_PROVIDER_PAYLOAD'}}))
+sys.exit(1)
+"""
+        cases = [(401, 'provider_authentication_failed'), (403, 'provider_access_denied'),
+                 (429, 'provider_rate_limited'), (503, 'provider_unavailable'),
+                 (400, 'provider_request_failed'), ('sensitive-value', 'model_command_failed')]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); executable = root/'opencode'
+            executable.write_text(script); executable.chmod(0o700)
+            for index, (status, code) in enumerate(cases):
+                with self.subTest(status=status), \
+                        patch.object(runner, 'private_server', side_effect=lambda executable, directory, env, agent:
+                                     nullcontext(('http://fixture', env))), \
+                        patch.dict(os.environ, {'STATUS': json.dumps(status)}):
+                    result = runner.assess('bug-triage', evaluation_runtime.packet_for('BT001'),
+                        'developer', 'deepseek-v4-flash', root/str(index), executable=str(executable), timeout=10)
+                self.assertEqual(result['status'], 'failed')
+                self.assertEqual(result['failure_code'], code)
+                if isinstance(status, int): self.assertEqual(result['provider_http_status'], status)
+                else: self.assertNotIn('provider_http_status', result)
+                self.assertNotIn('DO_NOT_EXPORT_PROVIDER_PAYLOAD', result['error'])
+
     def test_timeout_is_bounded_and_records_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp=Path(tmp)

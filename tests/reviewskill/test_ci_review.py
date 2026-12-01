@@ -194,6 +194,26 @@ runpy.run_path(ci_path, run_name='__main__')
                     self.assertFalse(value['complete'])
                     self.assertEqual(value['failure']['code'], 'partial_rerun_not_supported')
 
+    def test_provider_http_status_survives_without_raw_provider_payload(self):
+        results = [{'personality': role, 'model': 'fixture/model', 'status': 'failed',
+                    'failure_code': 'provider_authentication_failed', 'error_type': 'ValueError',
+                    'provider_http_status': 401, 'error': 'DO_NOT_EXPORT_PROVIDER_PAYLOAD'}
+                   for role in ci.runner.ROLES]
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(ci.runner, 'metadata', return_value=info()), \
+                patch.object(ci.runner, 'review_pr', return_value=(results, {
+                    'unchanged': True, 'comparison_unchanged': True, 'comparison': COMPARISON})), \
+                patch.dict(os.environ, {'OPENROUTER_API_KEY': 'synthetic-key'}):
+            report = Path(tmp)/'report.json'; log = io.StringIO()
+            with redirect_stderr(log):
+                self.assertEqual(ci.execute('example/repo', '1', HEAD, 'public-default', report), 1)
+            value = json.loads(report.read_text())
+            self.assertTrue(all(role['failure'] == {'code': 'provider_authentication_failed',
+                                                    'exception_type': 'ValueError', 'http_status': 401}
+                                for role in value['roles']))
+            self.assertIn('HTTP 401', log.getvalue())
+            self.assertNotIn('DO_NOT_EXPORT_PROVIDER_PAYLOAD', report.read_text() + log.getvalue())
+
     def test_input_boundary(self):
         self.assertEqual(ci.target('example/repo', '1', HEAD, 'public-default'), URL)
         for repository, number, head, profile in (

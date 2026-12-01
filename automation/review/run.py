@@ -95,6 +95,9 @@ def execute(repository, number, head, profile, report, check_only=False):
                     # from model text or exception messages containing source data.
                     role['failure'] = {'code': result.get('failure_code', 'unclassified_failure'),
                                        'exception_type': result.get('error_type', 'UnknownError')}
+                    status = result.get('provider_http_status')
+                    if type(status) is int and 400 <= status <= 599:
+                        role['failure']['http_status'] = status
                 roles.append(role)
             value = {'repository': repository, 'pr': int(number), 'head_sha': head,
                      'profile': profile, 'complete': complete,
@@ -115,7 +118,10 @@ def execute(repository, number, head, profile, report, check_only=False):
             for role in roles:
                 if role['status'] != 'valid':
                     failure = role['failure']
-                    print(f"{role['personality']}: {failure['code']} ({failure['exception_type']})", file=sys.stderr)
+                    detail = failure['exception_type']
+                    if 'http_status' in failure:
+                        detail += f", HTTP {failure['http_status']}"
+                    print(f"{role['personality']}: {failure['code']} ({detail})", file=sys.stderr)
             return 0 if complete else 1
     finally:
         os.environ.clear()
