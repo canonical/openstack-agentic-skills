@@ -27,15 +27,9 @@ on:
       uses: actions/checkout@v7.0.1
       with:
         repository: canonical/openstack-agentic-skills
-        ref: c30f385d4a1954ebf8f29f07e7cf4766ff29f786
+        ref: 0dcd55547427a173e2d4949ca2feef93a56bd90f
         path: .review-admission
         persist-credentials: false
-    - name: Restore the original approved revision on rerun
-      if: github.run_attempt != 1
-      uses: actions/download-artifact@v8.0.2
-      with:
-        name: review-admission
-        path: ${{ runner.temp }}/review-admission
     - name: Authorize and pin the review request
       id: review_request
       uses: actions/github-script@v9.0.0
@@ -56,7 +50,7 @@ on:
             core, phase: 'prepare', receiptPath: process.env.RECEIPT_PATH
           });
     - name: Retain the approved revision for retries
-      if: github.run_attempt == 1 && steps.review_request.outputs.allowed == 'true'
+      if: steps.review_request.outputs.allowed == 'true'
       uses: actions/upload-artifact@v7.0.2
       with:
         name: review-admission
@@ -88,7 +82,7 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           repository: canonical/openstack-agentic-skills
-          ref: c30f385d4a1954ebf8f29f07e7cf4766ff29f786
+          ref: 0dcd55547427a173e2d4949ca2feef93a56bd90f
           path: .review-notice
           persist-credentials: false
       - name: Explain maintainer approval for contributor PRs
@@ -142,7 +136,7 @@ steps:
     uses: actions/checkout@v7.0.1
     with:
       repository: canonical/openstack-agentic-skills
-      ref: c30f385d4a1954ebf8f29f07e7cf4766ff29f786
+      ref: 0dcd55547427a173e2d4949ca2feef93a56bd90f
       path: .review-tooling
       persist-credentials: false
   - name: Prepare Python runtime
