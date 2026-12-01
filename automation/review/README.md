@@ -68,11 +68,14 @@ The authoritative report is `review-report.json` in the artifact named
 succeed for the job to pass. Failed roles include a failure code and
 exception class in the report and logs, with numeric HTTP status codes
 for provider errors. Raw exception messages and model responses remain in
-temporary evidence. Failures before role results are
-assembled retain a small failure report, including an HTTP status when
-available. Inference cancellation stops child commands and removes
-unpublished temporary evidence. Attempt-specific names avoid upload conflicts on partial retries. GitHub
-full reruns replace earlier artifacts, so download reports before rerunning. The compiler
+temporary evidence. Failures before role results are assembled retain a
+small failure report, including an HTTP status when available. Expected
+refusals use `pr_head_changed`, `pr_visibility_rejected`,
+`provider_credentials_missing` or `packet_too_large`; these still fail the
+review before inference. Inference cancellation stops child commands and
+removes unpublished temporary evidence. Attempt-specific names avoid
+upload conflicts on partial retries. GitHub full reruns replace earlier
+artifacts, so download reports before rerunning. The compiler
 also retains standard diagnostic artifacts, including the `agent` bundle,
 according to repository retention settings. Raw review packets,
 bare Git repositories, model responses and OpenCode databases live in

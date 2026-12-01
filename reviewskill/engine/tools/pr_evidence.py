@@ -14,6 +14,14 @@ PR_URL = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pu
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 
 
+class ReviewRefused(ValueError):
+    """An expected safety refusal with a source-free diagnostic code."""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
 def parse_url(url):
     match = PR_URL.fullmatch(url)
     if not match or any(x in {".", ".."} for x in match.groups()[:2]):
@@ -131,7 +139,7 @@ def prepare(url, out, context=(), max_bytes=2_000_000, info=None):
     git(bare, "fetch", "--depth=1", "--no-tags", remote, base, merge_base,
         f"refs/pull/{number}/head:refs/review/head")
     if git(bare, "rev-parse", "refs/review/head").decode().strip() != head:
-        raise ValueError("PR head changed while preparing; no assessment started")
+        raise ReviewRefused('pr_head_changed', "PR head changed while preparing; no assessment started")
     paths = git(bare, "diff", "--no-renames", "--name-only", "-z", merge_base, head).decode().split("\0")
     paths = [path for path in paths if path]
     files = [{"path": path, "base": read_blob(bare, merge_base, path),
@@ -149,7 +157,8 @@ def prepare(url, out, context=(), max_bytes=2_000_000, info=None):
                           "--no-color", merge_base, head).decode("utf-8", errors="replace")}
     encoded = json.dumps(packet, ensure_ascii=False, indent=2).encode()
     if len(encoded) > max_bytes:
-        raise ValueError(f"Packet is {len(encoded)} bytes; limit {max_bytes}. Increase explicitly; nothing truncated")
+        raise ReviewRefused('packet_too_large',
+                            f"Packet is {len(encoded)} bytes; limit {max_bytes}. Increase explicitly; nothing truncated")
     write_private(out / "packet.json", encoded)
     write_private(out / "metadata.json", json.dumps({"url": url, "head": head, "base": base,
         "merge_base": merge_base, "packet_sha256": hashlib.sha256(encoded).hexdigest(),

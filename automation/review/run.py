@@ -50,9 +50,10 @@ def target(repository, number, head, profile):
 def preflight(url, head):
     info = runner.metadata(url)
     if visibility(info) != 'public':
-        raise ValueError('CI review requires affirmatively public base and head repositories')
+        raise runner.ReviewRefused('pr_visibility_rejected',
+                                  'CI review requires affirmatively public base and head repositories')
     if info['head']['sha'] != head:
-        raise ValueError('PR head does not match the requested revision')
+        raise runner.ReviewRefused('pr_head_changed', 'PR head does not match the requested revision')
 
 
 def execute(repository, number, head, profile, report, check_only=False):
@@ -61,7 +62,7 @@ def execute(repository, number, head, profile, report, check_only=False):
     if check_only:
         return 0
     if not os.environ.get('OPENROUTER_API_KEY'):
-        raise ValueError('OPENROUTER_API_KEY is required')
+        raise runner.ReviewRefused('provider_credentials_missing', 'OPENROUTER_API_KEY is required')
     # The model needs only provider credentials. The public evidence collector
     # uses anonymous GitHub access; no repository token reaches its subprocesses.
     allowed = {'PATH', 'LANG', 'LC_ALL', 'TMPDIR', 'OPENROUTER_API_KEY',
@@ -163,12 +164,16 @@ def main():
         if isinstance(error, PartialRerunNotSupported):
             print('Choose Re-run all jobs or post a fresh /review <full head SHA> command; '
                   'partial reruns are rejected before inference.', file=sys.stderr)
+        if isinstance(error, runner.ReviewRefused):
+            print(f'Review refused: {error.code}.', file=sys.stderr)
         if status is None and not args.check_only:
             try:
                 target(args.repository, args.number, args.head, args.profile)
                 code = 'review_cancelled' if runner.STOP.is_set() else 'review_execution_failed'
                 if isinstance(error, PartialRerunNotSupported):
                     code = 'partial_rerun_not_supported'
+                if isinstance(error, runner.ReviewRefused):
+                    code = error.code
                 failure = {'repository': args.repository, 'pr': int(args.number),
                            'head_sha': args.head, 'profile': args.profile,
                            'complete': False, 'roles': [],

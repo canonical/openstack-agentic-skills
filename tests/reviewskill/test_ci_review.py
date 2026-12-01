@@ -59,6 +59,8 @@ class CIReviewTests(unittest.TestCase):
                                {'code': 'review_execution_failed', 'exception_type': 'OSError'}),
                               (ci.ReportTooLarge('DO_NOT_EXPORT_SOURCE_OR_KEY'),
                                {'code': 'review_execution_failed', 'exception_type': 'ReportTooLarge'}),
+                              (ci.runner.ReviewRefused('packet_too_large', 'DO_NOT_EXPORT_SOURCE_OR_KEY'),
+                               {'code': 'packet_too_large', 'exception_type': 'ReviewRefused'}),
                               (HTTPError('https://private.invalid/', 403, 'DO_NOT_EXPORT_SOURCE_OR_KEY', None, None),
                                {'code': 'review_execution_failed', 'exception_type': 'HTTPError', 'http_status': 403}),
                               (HTTPError('https://api.github.com/repos/example/repo/pulls/1', 403,
@@ -230,12 +232,26 @@ runpy.run_path(ci_path, run_name='__main__')
                 with self.assertRaises(ValueError): ci.target(repository, number, head, profile)
 
     def test_private_unknown_and_stale_rejected_before_review(self):
-        for data in (info(True), info(None), {**info(), 'head': {'sha': 'b'*40,
-                                                             'repo': {'private': False}}}):
-            with self.subTest(data=data), patch.object(ci.runner, 'metadata', return_value=data), \
-                    patch.object(ci.runner, 'review_pr') as review:
+        cases = [(info(True), 'synthetic-key', 'pr_visibility_rejected'),
+                 (info(None), 'synthetic-key', 'pr_visibility_rejected'),
+                 ({**info(), 'head': {'sha': 'b'*40, 'repo': {'private': False}}},
+                  'synthetic-key', 'pr_head_changed'),
+                 (info(), '', 'provider_credentials_missing')]
+        for data, key, code in cases:
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as tmp, \
+                    patch.object(ci.runner, 'metadata', return_value=data), \
+                    patch.object(ci.runner, 'review_pr') as review, \
+                    patch.dict(os.environ, {'OPENROUTER_API_KEY': key}):
                 with self.assertRaises(ValueError):
                     ci.execute('example/repo', '1', HEAD, 'public-default', Path('unused'))
+                report = Path(tmp)/'report.json'; log = io.StringIO()
+                args = ['review', '--repository', 'example/repo', '--number', '1',
+                        '--head', HEAD, '--report', str(report)]
+                with patch.object(sys, 'argv', args), redirect_stderr(log):
+                    self.assertEqual(ci.main(), 1)
+                self.assertEqual(json.loads(report.read_text())['failure']['code'], code)
+                self.assertIn(code, log.getvalue())
+                self.assertEqual(report.stat().st_mode & 0o777, 0o600)
                 review.assert_not_called()
 
     def test_expected_head_is_checked_again_before_source_collection(self):
