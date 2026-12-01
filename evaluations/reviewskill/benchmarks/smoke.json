@@ -1,0 +1,40 @@
+{
+  "description": "Development integration smoke; scalar checks are not semantic acceptance",
+  "prompts": [
+    "{\"task\":\"bug-triage\",\"case\":\"{{case}}\",\"personality\":\"{{personality}}\",\"variant\":\"{{variant}}\"}"
+  ],
+  "providers": [
+    {
+      "id": "file://provider.mjs",
+      "label": "deepseek-v4-flash",
+      "config": {
+        "model": "deepseek-v4-flash"
+      }
+    },
+    {
+      "id": "file://provider.mjs",
+      "label": "glm-5.3-flash",
+      "config": {
+        "model": "glm-5.3-flash"
+      }
+    }
+  ],
+  "tests": [
+    {
+      "vars": {
+        "case": "BT007",
+        "personality": "developer",
+        "variant": "current"
+      },
+      "assert": [
+        {
+          "type": "is-json"
+        },
+        {
+          "type": "javascript",
+          "value": "file://assertions.mjs"
+        }
+      ]
+    }
+  ]
+}

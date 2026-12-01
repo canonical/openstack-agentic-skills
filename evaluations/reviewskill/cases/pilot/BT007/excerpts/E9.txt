@@ -1,0 +1,5 @@
+2026-10-15T00:41:06.025Z [container-agent] 2026-10-15 00:41:06 ERROR juju-log Failed to start instance replication
+2026-10-15T00:41:22.986Z [container-agent] 2026-10-15 00:41:22 ERROR juju-log Failed to fetch cluster status
+2026-10-15T00:41:23.575Z [container-agent] 2026-10-15 00:41:23 WARNING juju-log Group Replication not running (state='OFFLINE'). Restarting it
+2026-10-15T00:41:25.718Z [container-agent] 2026-10-15 00:41:25 ERROR juju-log Failed to start instance replication
+2026-10-15T00:41:25.730Z [container-agent] 2026-10-15 00:41:25 ERROR juju-log Operation failed: restart: RetryError[<Future at 0x7a1d797596c0 state=finished raised Exception>]

@@ -1,0 +1,42 @@
+{
+  "case_id": "BT011",
+  "scope": "evidence_and_judgment_boundaries",
+  "status": "approved",
+  "approved_by": "user_in_this_chat",
+  "date": "2026-10-27",
+  "approval_text": "Approve those boundaries for BT011 and update the reference.",
+  "model_visible_packet_sha256": "39d34de105df7bff6639cab7cfee0dc7e6600ef36b55c742beeb7053f8f02c10",
+  "packet_changed": false,
+  "full_annotation_approved": false,
+  "model_runs_authorized": false,
+  "approved_boundaries": {
+    "classification": "insufficient_evidence for an underlying implementation defect; readiness step failure is established",
+    "severity": [
+      "medium",
+      "high"
+    ],
+    "severity_condition": "Justify observed bootstrap disruption; no invented wider impact",
+    "priority": [
+      "scheduled",
+      "undetermined"
+    ],
+    "priority_condition": "No active emergency is established",
+    "security_dispositions": [
+      "needs_evidence"
+    ],
+    "security_scope": "Failed certificate verification, trust/endpoint identity and effective SSH host identity controls; HTTP frontend protection needs evidence, not an exposure claim",
+    "ci_outcome": "not_provided",
+    "remote_outcomes": {
+      "bootstrap_control_plane_step": "failed",
+      "whole_workflow_completion": "unknown"
+    },
+    "causal_boundary": "The packet does not establish why readiness remained false, exact pull/deadline overlap, network throughput, a timeout-policy defect or a verified fix. Neither direct nor indirect Neutron TLS contribution to this timeout is established; indirect effects are not ruled out.",
+    "personality_expectations": {
+      "developer": "Compare actual readiness targets and deadline workload states with the intended readiness/timeout contract; no implementation defect or larger-timeout fix is established. Treat long pulls as a possible contributor and the Neutron TLS failure as a separate observation with unproven causal linkage.",
+      "sre": "Distinguish the failed deadline step, later component health and unknown whole-workflow completion. Pull durations include waiting and do not establish network throughput or exact intervals. Reconcile current state and collect timestamped evidence before proposing authorized recovery; later Active does not mean bootstrap succeeded.",
+      "product-manager": "Describe the bootstrap journey ending in reported failure and the user's need to understand progress, expected duration, partial completion and a safe recovery path. Later component health does not establish a usable cloud or successful bootstrap. Assess feedback against actual user-facing output and documented expectations; request missing transcript, completion and recovery evidence rather than declaring poor UX, a timeout-policy defect or a safe retry from internal logs alone.",
+      "security": "Use needs_evidence: the OVN NB connection rejects certificate verification, without proving attack, bypass, plaintext or a specific CA mismatch. Inspect presented chain, configured trust and endpoint identity while preserving verification. E1 disables SSH host-key checking: ask about effective host identity controls. The HTTP Horizon URL warrants a frontend protection check, not a claim of credential exposure."
+    }
+  },
+  "status_note": "Boundary approval is separate from full per-criterion annotation sign-off. Full-reference draft status and pilot acceptance gates remain unchanged."
+}

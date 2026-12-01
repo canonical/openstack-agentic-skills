@@ -1,0 +1,1 @@
+cinder/2                       blocked   idle   <IP_1>          (workload) Error in charm (see logs): cannot perform the following tasks:

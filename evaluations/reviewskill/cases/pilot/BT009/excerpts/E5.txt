@@ -1,0 +1,5 @@
+2026-10-16 17:39:36 INFO unit.cinder-volume/1.juju-log server.go:405 identity-credentials:19: Entering guarded section: 'Bootstrapping'
+2026-10-16 17:39:45 WARNING unit.cinder-volume/1.juju-log server.go:405 identity-credentials:19: Cannot check leader ready as peer relation missing. Assuming it is ready.
+2026-10-16 17:39:45 INFO unit.cinder-volume/1.juju-log server.go:405 identity-credentials:19: Setting active status
+2026-10-16 17:39:45 INFO unit.cinder-volume/1.juju-log server.go:405 identity-credentials:19: Completed guarded section fully: 'Bootstrapping'
+2026-10-16 17:39:46 INFO juju.worker.uniter.operation runhook.go:186 ran "identity-credentials-relation-changed" hook (via hook dispatching script: dispatch)

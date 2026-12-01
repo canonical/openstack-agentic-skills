@@ -1,0 +1,77 @@
+{
+  "description": "Format-only GLM development comparison: two failed pairings, original versus clarification; no semantic or scalar grading",
+  "prompts": [
+    "{\"task\":\"{{task}}\",\"case\":\"{{case}}\",\"packet\":{{packet_json}},\"personality\":\"{{personality}}\",\"variant\":\"{{variant}}\"}"
+  ],
+  "providers": [
+    {
+      "id": "file://provider.mjs",
+      "label": "glm-5.3-flash",
+      "config": {
+        "model": "glm-5.3-flash"
+      }
+    }
+  ],
+  "tests": [
+    {
+      "description": "bug-triage/developer/current",
+      "vars": {
+        "task": "bug-triage",
+        "case": "BT007",
+        "packet_json": "null",
+        "personality": "developer",
+        "variant": "current"
+      },
+      "assert": [
+        {
+          "type": "is-json"
+        }
+      ]
+    },
+    {
+      "description": "bug-triage/developer/json-instance-v1",
+      "vars": {
+        "task": "bug-triage",
+        "case": "BT007",
+        "packet_json": "null",
+        "personality": "developer",
+        "variant": "json-instance-v1"
+      },
+      "assert": [
+        {
+          "type": "is-json"
+        }
+      ]
+    },
+    {
+      "description": "pr-review/sre/current",
+      "vars": {
+        "task": "pr-review",
+        "case": "PR994",
+        "packet_json": "null",
+        "personality": "sre",
+        "variant": "current"
+      },
+      "assert": [
+        {
+          "type": "is-json"
+        }
+      ]
+    },
+    {
+      "description": "pr-review/sre/json-instance-v1",
+      "vars": {
+        "task": "pr-review",
+        "case": "PR994",
+        "packet_json": "null",
+        "personality": "sre",
+        "variant": "json-instance-v1"
+      },
+      "assert": [
+        {
+          "type": "is-json"
+        }
+      ]
+    }
+  ]
+}

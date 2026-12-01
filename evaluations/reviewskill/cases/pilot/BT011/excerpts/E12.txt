@@ -1,0 +1,2 @@
+Model      Controller          Cloud/Region           Version  SLA          Timestamp
+openstack  sunbeam-controller  up-sole-k8s/localhost  3.6.29   unsupported  10:29:55Z

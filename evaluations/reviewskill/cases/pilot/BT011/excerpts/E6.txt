@@ -1,0 +1,1 @@
+openstack   12m         Normal    Pulled      pod/cinder-0      Successfully pulled image "registry.jujucharms.<OPAQUE_1>@sha256:<OPAQUE_2>" in 1h7m50.829s (1h7m50.829s including waiting). Image size: 780827926 bytes.

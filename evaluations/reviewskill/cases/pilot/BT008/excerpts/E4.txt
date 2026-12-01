@@ -1,0 +1,6 @@
+2026-10-14T22:51:29.995Z [container-agent] 2026-10-14 22:51:29 ERROR juju-log peers:43: Exception raised in section 'Bootstrapping': cannot perform the following tasks:
+2026-10-14T22:51:29.995Z [container-agent] - Stop service "wsgi-cinder-api" (cannot stop service: process still running after SIGTERM and SIGKILL)
+2026-10-14T22:51:29.995Z [container-agent] ----- Logs from task 0 -----
+2026-10-14T22:51:29.995Z [container-agent] 2026-10-14T22:51:29Z ERROR cannot stop service: process still running after SIGTERM and SIGKILL
+2026-10-14T22:51:29.995Z [container-agent] -----
+2026-10-14T22:51:30.006Z [container-agent] 2026-10-14 22:51:30 ERROR juju-log peers:43: Traceback (most recent call last):

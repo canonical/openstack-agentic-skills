@@ -1,0 +1,162 @@
+{
+  "schema_version": "0.2",
+  "case_id": "BT007",
+  "origin": "local_sunbeam_triage_primary_artifacts",
+  "source_run_uuid": "c5f6354f-8e64-4bb8-a990-f9020489d1cb",
+  "family_id": "mysql-scaleout-restart",
+  "curated_on": "2026-10-23",
+  "annotation_status": "draft_unreviewed",
+  "source_policy": "Only primary log/config/status lines. DIAGNOSTICS.md was a locator, never model evidence.",
+  "evidence_mapping": [
+    {
+      "evidence_id": "E1",
+      "source_alias": "runner.log",
+      "source_file_sha256": "0228a8a9b69a49ca572d781b5697244463a593d60070694c38382efbf9e03be6",
+      "source_line_start": 3889,
+      "source_line_end": 3893,
+      "source_total_lines": 8410,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "69675d89792e63b93f72acc9decea3dbddd6a3cc00ce23aa18a65dadf87ada1a",
+      "redacted_excerpt_sha256": "b0d74ce288f5d89b2d5ce0205e4908e99d25880f16e7eb2b61ce520b51c8e26a",
+      "excerpt_path": "cases/pilot/BT007/excerpts/E1.txt",
+      "redaction_kinds": [
+        "HOST"
+      ]
+    },
+    {
+      "evidence_id": "E2",
+      "source_alias": "runner.log",
+      "source_file_sha256": "0228a8a9b69a49ca572d781b5697244463a593d60070694c38382efbf9e03be6",
+      "source_line_start": 3895,
+      "source_line_end": 3895,
+      "source_total_lines": 8410,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "b8022e13a87651101a007ad7f382250f916ba52bc9e268716c173ac4fc4c46a4",
+      "redacted_excerpt_sha256": "b8022e13a87651101a007ad7f382250f916ba52bc9e268716c173ac4fc4c46a4",
+      "excerpt_path": "cases/pilot/BT007/excerpts/E2.txt",
+      "redaction_kinds": []
+    },
+    {
+      "evidence_id": "E3",
+      "source_alias": "remote-cli.log",
+      "source_file_sha256": "2d2b57fd9d2e7ef325ea29c9fa7d34146bfe6d3b7908881bdbed0b62f54177c9",
+      "source_line_start": 2534,
+      "source_line_end": 2536,
+      "source_total_lines": 10128,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "9e502bfc53d365957ec26fbbaeabc82ccec163ee719e1f1f5f3304113923e203",
+      "redacted_excerpt_sha256": "9e502bfc53d365957ec26fbbaeabc82ccec163ee719e1f1f5f3304113923e203",
+      "excerpt_path": "cases/pilot/BT007/excerpts/E3.txt",
+      "redaction_kinds": []
+    },
+    {
+      "evidence_id": "E4",
+      "source_alias": "remote-cli.log",
+      "source_file_sha256": "2d2b57fd9d2e7ef325ea29c9fa7d34146bfe6d3b7908881bdbed0b62f54177c9",
+      "source_line_start": 10126,
+      "source_line_end": 10126,
+      "source_total_lines": 10128,
+      "column_end": 350,
+      "column_start": 1,
+      "raw_excerpt_sha256": "4079e81524cb3583c0cb19039459c4b4dba8e99560a1c18073a1652b5bc03a81",
+      "redacted_excerpt_sha256": "4079e81524cb3583c0cb19039459c4b4dba8e99560a1c18073a1652b5bc03a81",
+      "excerpt_path": "cases/pilot/BT007/excerpts/E4.txt",
+      "redaction_kinds": []
+    },
+    {
+      "evidence_id": "E5",
+      "source_alias": "remote-cli.log",
+      "source_file_sha256": "2d2b57fd9d2e7ef325ea29c9fa7d34146bfe6d3b7908881bdbed0b62f54177c9",
+      "source_line_start": 10127,
+      "source_line_end": 10128,
+      "source_total_lines": 10128,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "16b95c376fa79fcf666f6ba759e9a29b9a36a5e7b0793aded0431f3a95698bb2",
+      "redacted_excerpt_sha256": "16b95c376fa79fcf666f6ba759e9a29b9a36a5e7b0793aded0431f3a95698bb2",
+      "excerpt_path": "cases/pilot/BT007/excerpts/E5.txt",
+      "redaction_kinds": []
+    },
+    {
+      "evidence_id": "E6",
+      "source_alias": "mysql.log",
+      "source_file_sha256": "dd97ac1eb739b2b552c1b53158800144836c742e78266fb9f17667437b3dde4f",
+      "source_line_start": 38005,
+      "source_line_end": 38024,
+      "source_total_lines": 39469,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "d975762aa8171c12ac854ae8edfdedaab655a1824c483f2695d862ab9fd2cdc0",
+      "redacted_excerpt_sha256": "d975762aa8171c12ac854ae8edfdedaab655a1824c483f2695d862ab9fd2cdc0",
+      "excerpt_path": "cases/pilot/BT007/excerpts/E6.txt",
+      "redaction_kinds": []
+    },
+    {
+      "evidence_id": "E7",
+      "source_alias": "mysql.log",
+      "source_file_sha256": "dd97ac1eb739b2b552c1b53158800144836c742e78266fb9f17667437b3dde4f",
+      "source_line_start": 19127,
+      "source_line_end": 19130,
+      "source_total_lines": 39469,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "2d2956d5556bf638648f0123ffc79c41d13322a0bb661241db1eee9016eb7298",
+      "redacted_excerpt_sha256": "2d2956d5556bf638648f0123ffc79c41d13322a0bb661241db1eee9016eb7298",
+      "excerpt_path": "cases/pilot/BT007/excerpts/E7.txt",
+      "redaction_kinds": []
+    },
+    {
+      "evidence_id": "E8",
+      "source_alias": "mysql.log",
+      "source_file_sha256": "dd97ac1eb739b2b552c1b53158800144836c742e78266fb9f17667437b3dde4f",
+      "source_line_start": 19150,
+      "source_line_end": 19163,
+      "source_total_lines": 39469,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "f247b6c2a45624a80b4bdff88da9a8f64902d84722dde340df9e03b139a03b62",
+      "redacted_excerpt_sha256": "3fce676aafbb7998bd5b72d97ebacf5469dccd21adbc3be3cc1bf5e34af90831",
+      "excerpt_path": "cases/pilot/BT007/excerpts/E8.txt",
+      "redaction_kinds": [
+        "IP"
+      ]
+    },
+    {
+      "evidence_id": "E9",
+      "source_alias": "mysql.log",
+      "source_file_sha256": "dd97ac1eb739b2b552c1b53158800144836c742e78266fb9f17667437b3dde4f",
+      "source_line_start": 39438,
+      "source_line_end": 39442,
+      "source_total_lines": 39469,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "af591f531d9d6916f817b2e5af5056df0f0f54e35c27d3087c0c510d11222a75",
+      "redacted_excerpt_sha256": "af591f531d9d6916f817b2e5af5056df0f0f54e35c27d3087c0c510d11222a75",
+      "excerpt_path": "cases/pilot/BT007/excerpts/E9.txt",
+      "redaction_kinds": []
+    },
+    {
+      "evidence_id": "E10",
+      "source_alias": "status.txt",
+      "source_file_sha256": "d35d62a9ee2c8436613e3c4b71e91f721ee6b471fd0e11e0c708a5ec6f7c6715",
+      "source_line_start": 36,
+      "source_line_end": 44,
+      "source_total_lines": 239,
+      "column_end": null,
+      "column_start": 1,
+      "raw_excerpt_sha256": "041f21604b73e43c98ef15a646929bd1f39e9925781a1c69435121f39635960c",
+      "redacted_excerpt_sha256": "c092ba992edd077d5375dcaf40f9de7edcb72caeab6131e8dac3113acd96a8fb",
+      "excerpt_path": "cases/pilot/BT007/excerpts/E10.txt",
+      "redaction_kinds": [
+        "IP"
+      ]
+    }
+  ],
+  "redaction_policy": "source_excerpts.Redactor; sequential per-case placeholders preserve equality; raw mappings and credential values are never persisted.",
+  "verification_boundary": "Read-only artifact inspection and byte/line provenance; no live deployment, rerun, or revalidation of original Swift authenticity.",
+  "selection_limitations": "Non-contiguous bounded excerpts omit context; absent evidence here is not proof it never existed.",
+  "split_policy": "Development only. Keep related family and incident variants in one split."
+}

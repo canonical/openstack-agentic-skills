@@ -1,0 +1,1 @@
+2026-10-16 17:34:14,738 - DEBUG - [localhost]: ssh -o ServerAliveInterval=60 -o ServerAliveCountMax=10 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null <HOST_1> -- sunbeam cluster resize

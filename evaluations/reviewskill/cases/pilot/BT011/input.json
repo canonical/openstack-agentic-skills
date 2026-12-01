@@ -1,0 +1,147 @@
+{
+  "schema_version": "0.2",
+  "case_id": "BT011",
+  "task": "bug_triage",
+  "title": "Bootstrap readiness times out with several unhealthy workloads",
+  "packet_type": "primary_log_excerpts",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "runner.log",
+        "line_start": 550,
+        "line_end": 557,
+        "file_total_lines": 3129
+      },
+      "content": "2026-10-16 08:43:56,530 - DEBUG - Calling ['ssh', '-t', '-o', 'ServerAliveInterval=60', '-o', 'ServerAliveCountMax=10', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '<HOST_1>', '--', 'sunbeam', 'cluster', 'bootstrap', '-m', 'manifest.yaml', '--topology', 'single', '--role', 'compute', '--role', 'control', '--role', 'network', '--role', 'storage']\n2026-10-16 08:43:56,530 - DEBUG - [localhost]: ssh -t -o ServerAliveInterval=60 -o ServerAliveCountMax=10 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null <HOST_1> -- sunbeam cluster bootstrap -m manifest.yaml --topology single --role compute --role control --role network --role storage\n2026-10-16 10:09:29,749 - ERROR - [localhost] Command failed: ssh -t -o ServerAliveInterval=60 -o ServerAliveCountMax=10 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null <HOST_1> -- sunbeam cluster bootstrap -m manifest.yaml --topology single --role compute --role control --role network --role storage\n2026-10-16 10:09:29,750 - ERROR - 1[localhost] STDOUT follows:\nb''\n2026-10-16 10:09:29,750 - ERROR - 2[localhost] STDERR follows:\nPseudo-terminal will not be allocated because stdin is not a terminal.\r\nWarning: Permanently added '<HOST_1>' (ED25519) to the list of known hosts.\r\n"
+    },
+    {
+      "id": "E2",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "runner.log",
+        "line_start": 559,
+        "line_end": 559,
+        "file_total_lines": 3129
+      },
+      "content": "Error: wait timed out after 3599.9999986780003s\n"
+    },
+    {
+      "id": "E3",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "remote-cli.log",
+        "line_start": 4931,
+        "line_end": 4931,
+        "file_total_lines": 7634
+      },
+      "content": "09:09:20,721 sunbeam.core.juju DEBUG Waiting for apps ['cinder-volume-mysql-router', 'nova', 'cinder-mysql-router', 'nova-cell-mysql-router', 'placement-mysql-router', 'horizon', 'cinder', 'placement', 'horizon-mysql-router', 'certificate-authority', 'traefik-rgw', 'nova-mysql-router', 'traefik', 'glance-mysql-router', 'glance', 'rabbitmq', 'neutron-mysql-router', 'traefik-public', 'mysql', 'keystone-mysql-router', 'nova-api-mysql-router', 'keystone'] to be {'active'}\n"
+    },
+    {
+      "id": "E4",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "remote-cli.log",
+        "line_start": 7632,
+        "line_end": 7632,
+        "file_total_lines": 7634,
+        "column_start": 1,
+        "column_end": 350
+      },
+      "content": "10:09:29,262 sunbeam.steps.openstack WARNING Timed out waiting to deploy OpenStack control plane: TimeoutError(\"wait timed out after 3599.9999986780003s\\nStatus(\\n  model=ModelStatus(\\n    name='openstack',\\n    type='caas',\\n    controller='sunbeam-controller',\\n    cloud='up-sole-k8s',\\n    version='3.6.29',\\n    region='localhost',\\n    model_st"
+    },
+    {
+      "id": "E5",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "remote-cli.log",
+        "line_start": 7633,
+        "line_end": 7634,
+        "file_total_lines": 7634
+      },
+      "content": "10:09:29,266 sunbeam.core.common DEBUG Stopping background status update thread\n10:09:29,266 sunbeam.core.common DEBUG Finished running step 'Deploying OpenStack Control Plane'. Result: <ResultType.FAILED: 1>\n"
+    },
+    {
+      "id": "E6",
+      "kind": "primary_status_excerpt",
+      "source": {
+        "alias": "events.txt",
+        "line_start": 2,
+        "line_end": 2,
+        "file_total_lines": 21
+      },
+      "content": "openstack   12m         Normal    Pulled      pod/cinder-0      Successfully pulled image \"registry.jujucharms.<OPAQUE_1>@sha256:<OPAQUE_2>\" in 1h7m50.829s (1h7m50.829s including waiting). Image size: 780827926 bytes.\n"
+    },
+    {
+      "id": "E7",
+      "kind": "primary_status_excerpt",
+      "source": {
+        "alias": "events.txt",
+        "line_start": 9,
+        "line_end": 9,
+        "file_total_lines": 21
+      },
+      "content": "openstack   7m27s       Normal    Pulled      pod/glance-0      Successfully pulled image \"registry.jujucharms.<OPAQUE_3>@sha256:<OPAQUE_4>\" in 1h12m36.231s (1h12m36.231s including waiting). Image size: 822064662 bytes.\n"
+    },
+    {
+      "id": "E8",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "neutron.log",
+        "line_start": 1206,
+        "line_end": 1209,
+        "file_total_lines": 37309
+      },
+      "content": "2026-10-16T09:59:06.414009719Z stdout F 2026-10-16T09:59:06.413Z [wsgi-neutron-api] 2026-10-16 09:59:06.413869 Command: ovsdb-client transact ssl:<IP_1>:6641 --timeout 180 -p /etc/neutron/plugins/ml2/key_host -c /etc/neutron/plugins/ml2/cert_host -C /etc/neutron/plugins/ml2/neutron-ovn.crt [\"OVN_Northbound\", {\"op\": \"wait\", \"timeout\": 0, \"table\": \"Port_Group\", \"where\": [[\"name\", \"==\", \"neutron_pg_drop\"]], \"until\": \"==\", \"rows\": []}, {\"op\": \"insert\", \"table\": \"ACL\", \"row\": {\"action\": \"drop\", \"direction\": \"to-lport\", \"match\": \"outport == @neutron_pg_drop && ip\", \"priority\": 1001}, \"uuid-name\": \"droptoport\"}, {\"op\": \"insert\", \"table\": \"ACL\", \"row\": {\"action\": \"drop\", \"direction\": \"from-lport\", \"match\": \"inport == @neutron_pg_drop && ip\", \"priority\": 1001}, \"uuid-name\": \"dropfromport\"}, {\"op\": \"insert\", \"table\": \"Port_Group\", \"row\": {\"name\": \"neutron_pg_drop\", \"acls\": [\"set\", [[\"named-uuid\", \"droptoport\"], [\"named-uuid\", \"dropfromport\"]]]}}]\n2026-10-16T09:59:06.414024837Z stdout F 2026-10-16T09:59:06.413Z [wsgi-neutron-api] 2026-10-16 09:59:06.413876 Exit code: 1\n2026-10-16T09:59:06.414027683Z stdout F 2026-10-16T09:59:06.413Z [wsgi-neutron-api] 2026-10-16 09:59:06.413878 Stdout: ''\n2026-10-16T09:59:06.414030678Z stdout F 2026-10-16T09:59:06.413Z [wsgi-neutron-api] 2026-10-16 09:59:06.413884 Stderr: '2026-10-16T09:59:06Z|00001|stream_ssl|WARN|SSL_connect: error:0A000086:SSL routines::certificate verify failed\\\\novsdb-client: failed to connect to \"ssl:<IP_1>:6641\" (Protocol error)\\\\n'\"\n"
+    },
+    {
+      "id": "E9",
+      "kind": "primary_status_excerpt",
+      "source": {
+        "alias": "status.txt",
+        "line_start": 11,
+        "line_end": 22,
+        "file_total_lines": 68
+      },
+      "content": "cinder                               active       1  cinder-k8s                2026.1/beta    331  <IP_2>  no       \ncinder-mysql-router         8.0.45   active       1  mysql-router-k8s          8.0/stable     929  <IP_3>  no       \ncinder-volume-mysql-router  8.0.45   blocked      1  mysql-router-k8s          8.0/stable     929  <IP_4>   no       Missing relation: database\nglance                               active       1  glance-k8s                2026.1/beta    325  <IP_5>   no       \nglance-mysql-router         8.0.45   active       1  mysql-router-k8s          8.0/stable     929  <IP_6>  no       \nhorizon                              active       1  horizon-k8s               2026.1/beta    329  <IP_7>  no       http://<IP_8>/openstack-horizon\nhorizon-mysql-router        8.0.45   active       1  mysql-router-k8s          8.0/stable     929  <IP_9>   no       \nkeystone                             active       1  keystone-k8s              2026.1/beta    459  <IP_10>   no       \nkeystone-mysql-router       8.0.45   active       1  mysql-router-k8s          8.0/stable     929  <IP_11>  no       \nmysql                       8.0.45   active       1  mysql-k8s                 8.0/stable     459  <IP_12>  no       \nneutron                              blocked      1  neutron-k8s               2026.1/beta    376  <IP_13>  no       (container:neutron-server) healthcheck failed: online\nneutron-mysql-router        8.0.45   active       1  mysql-router-k8s          8.0/stable     929  <IP_14>   no       \n"
+    },
+    {
+      "id": "E10",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "remote-cli.log",
+        "line_start": 7632,
+        "line_end": 7632,
+        "file_total_lines": 7634,
+        "column_start": 1603,
+        "column_end": 2602
+      },
+      "content": "'cinder': AppStatus(\\n      charm='cinder-k8s',\\n      charm_origin='charmhub',\\n      charm_name='cinder-k8s',\\n      charm_rev=331,\\n      exposed=False,\\n      base=FormattedBase(name='ubuntu', channel='24.04'),\\n      charm_channel='2026.1/beta',\\n      charm_version='dfdbf92c',\\n      scale=1,\\n      provider_id='<UUID_1>',\\n      address='<IP_2>',\\n      app_status=StatusInfo(current='waiting', message='(workload) Payload container not ready', since='16 Oct 2026 09:25:05Z'),\\n      relations={\\n        'amqp': [\\n          AppStatusRelation(related_app='rabbitmq', interface='rabbitmq', scope='global'),\\n        ],\\n        'database': [\\n          AppStatusRelation(related_app='cinder-mysql-router', interface='mysql_client', scope='global'),\\n        ],\\n        'identity-service': [\\n          AppStatusRelation(related_app='keystone', interface='keystone', scope='global'),\\n        ],\\n        'ingress-internal': [\\n          AppStatusRelation"
+    },
+    {
+      "id": "E11",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "remote-cli.log",
+        "line_start": 7632,
+        "line_end": 7632,
+        "file_total_lines": 7634,
+        "column_start": 8696,
+        "column_end": 9695
+      },
+      "content": "'glance': AppStatus(\\n      charm='glance-k8s',\\n      charm_origin='charmhub',\\n      charm_name='glance-k8s',\\n      charm_rev=325,\\n      exposed=False,\\n      base=FormattedBase(name='ubuntu', channel='24.04'),\\n      charm_channel='2026.1/beta',\\n      charm_version='dfdbf92c',\\n      scale=1,\\n      provider_id='<UUID_2>',\\n      address='<IP_5>',\\n      app_status=StatusInfo(current='waiting', message='(workload) Payload container not ready', since='16 Oct 2026 09:13:08Z'),\\n      relations={\\n        'amqp': [\\n          AppStatusRelation(related_app='rabbitmq', interface='rabbitmq', scope='global'),\\n        ],\\n        'ceph': [\\n          AppStatusRelation(related_app='microceph', interface='ceph-client'),\\n        ],\\n        'cors-origin': [\\n          AppStatusRelation(related_app='horizon', interface='cors-origin', scope='global'),\\n        ],\\n        'database': [\\n          AppStatusRelation(related_app='glance-mysql-router', interfa"
+    },
+    {
+      "id": "E12",
+      "kind": "primary_status_excerpt",
+      "source": {
+        "alias": "status.txt",
+        "line_start": 1,
+        "line_end": 2,
+        "file_total_lines": 68
+      },
+      "content": "Model      Controller          Cloud/Region           Version  SLA          Timestamp\nopenstack  sunbeam-controller  up-sole-k8s/localhost  3.6.29   unsupported  10:29:55Z\n"
+    }
+  ]
+}

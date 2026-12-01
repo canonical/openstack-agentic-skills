@@ -1,0 +1,26 @@
+2026-10-16 17:44:05 WARNING unit.cinder-volume/1.juju-log server.go:405 amqp:20: Cannot check leader ready as peer relation missing. Assuming it is ready.
+2026-10-16 17:44:05 INFO unit.cinder-volume/1.juju-log server.go:405 amqp:20: Entering guarded section: 'Bootstrapping'
+2026-10-16 17:44:08 WARNING unit.cinder-volume/1.juju-log server.go:405 amqp:20: Relations {'identity-credentials'} incomplete
+2026-10-16 17:44:09 WARNING unit.cinder-volume/1.juju-log server.go:405 amqp:20: Charm is waiting in section 'Bootstrapping' due to 'Not all relations are ready'
+2026-10-16 17:44:10 INFO juju.worker.uniter.operation runhook.go:186 ran "amqp-relation-changed" hook (via hook dispatching script: dispatch)
+2026-10-16 17:44:33 WARNING unit.cinder-volume/1.juju-log server.go:405 receive-ca-cert:21: Cannot check leader ready as peer relation missing. Assuming it is ready.
+2026-10-16 17:44:33 WARNING unit.cinder-volume/1.juju-log server.go:405 receive-ca-cert:21: Provider relation data did not pass JSON Schema validation: {'egress-subnets': '<IP_1>/32', 'ingress-address': '<IP_1>', 'private-address': '<IP_1>'}
+2026-10-16 17:44:34 INFO juju.worker.uniter.operation runhook.go:186 ran "receive-ca-cert-relation-changed" hook (via hook dispatching script: dispatch)
+2026-10-16 17:48:45 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.
+2026-10-16 17:48:46 INFO juju.worker.uniter.operation runhook.go:186 ran "update-status" hook (via hook dispatching script: dispatch)
+2026-10-16 17:53:56 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.
+2026-10-16 17:53:56 INFO juju.worker.uniter.operation runhook.go:186 ran "update-status" hook (via hook dispatching script: dispatch)
+2026-10-16 17:58:53 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.
+2026-10-16 17:58:54 INFO juju.worker.uniter.operation runhook.go:186 ran "update-status" hook (via hook dispatching script: dispatch)
+2026-10-16 18:04:25 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.
+2026-10-16 18:04:25 INFO juju.worker.uniter.operation runhook.go:186 ran "update-status" hook (via hook dispatching script: dispatch)
+2026-10-16 18:09:49 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.
+2026-10-16 18:09:49 INFO juju.worker.uniter.operation runhook.go:186 ran "update-status" hook (via hook dispatching script: dispatch)
+2026-10-16 18:15:06 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.
+2026-10-16 18:15:06 INFO juju.worker.uniter.operation runhook.go:186 ran "update-status" hook (via hook dispatching script: dispatch)
+2026-10-16 18:19:35 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.
+2026-10-16 18:19:35 INFO juju.worker.uniter.operation runhook.go:186 ran "update-status" hook (via hook dispatching script: dispatch)
+2026-10-16 18:24:16 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.
+2026-10-16 18:24:17 INFO juju.worker.uniter.operation runhook.go:186 ran "update-status" hook (via hook dispatching script: dispatch)
+2026-10-16 18:28:29 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.
+2026-10-16 18:28:30 INFO juju.worker.uniter.operation runhook.go:186 ran "update-status" hook (via hook dispatching script: dispatch)

@@ -1,0 +1,16 @@
+{
+  "case_id": "BT005",
+  "note": "Frozen curator-selected facts, not a verbatim raw source archive or independent verification. Validate against source during human review.",
+  "facts": [
+    {
+      "evidence_id": "E1",
+      "source_section": "Description: Cinder V2 support statement",
+      "paraphrase": "The reporter says the Cinder V2 API supports forced volume-backup creation through a --force option."
+    },
+    {
+      "evidence_id": "E2",
+      "source_section": "Description: OpenStackClient support statement",
+      "paraphrase": "The reporter says OpenStackClient does not support the corresponding argument. The description supplies no client version, command help, error output, API trace, documented parity commitment, or regression history."
+    }
+  ]
+}

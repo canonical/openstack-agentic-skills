@@ -1,0 +1,132 @@
+{
+  "schema_version": "0.2",
+  "case_id": "BT009",
+  "task": "bug_triage",
+  "title": "Cinder Volume remains waiting during resize",
+  "packet_type": "primary_log_excerpts",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "runner.log",
+        "line_start": 1108,
+        "line_end": 1108,
+        "file_total_lines": 1135
+      },
+      "content": "2026-10-16 17:34:14,738 - DEBUG - [localhost]: ssh -o ServerAliveInterval=60 -o ServerAliveCountMax=10 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null <HOST_1> -- sunbeam cluster resize\n"
+    },
+    {
+      "id": "E2",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "remote-cli.log",
+        "line_start": 7285,
+        "line_end": 7287,
+        "file_total_lines": 8203
+      },
+      "content": "17:50:48,534 jubilant INFO cli: juju status --model sunbeam-controller:admin/openstack-machines --format json\n17:50:48,666 sunbeam.core.juju DEBUG Application 'cinder-volume' is in status: 'waiting'\n17:50:48,666 sunbeam.core.juju DEBUG Waiting for app status 'waiting' to be ['active', 'unknown']\n"
+    },
+    {
+      "id": "E3",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "remote-cli.log",
+        "line_start": 8202,
+        "line_end": 8202,
+        "file_total_lines": 8203,
+        "column_start": 1,
+        "column_end": 350
+      },
+      "content": "18:10:52,990 sunbeam.core.steps WARNING Application 'cinder-volume' is not ready: TimeoutError(\"wait timed out after 1199.9999993399997s\\nStatus(\\n  model=ModelStatus(\\n    name='openstack-machines',\\n    type='iaas',\\n    controller='sunbeam-controller',\\n    cloud='smart-bobcat',\\n    version='3.6.29',\\n    region='default',\\n    model_status=Sta"
+    },
+    {
+      "id": "E4",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "remote-cli.log",
+        "line_start": 8203,
+        "line_end": 8203,
+        "file_total_lines": 8203
+      },
+      "content": "18:10:52,991 sunbeam.core.common DEBUG Finished running step 'Deploy Cinder Volume'. Result: <ResultType.FAILED: 1>\n"
+    },
+    {
+      "id": "E5",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "unit.log",
+        "line_start": 120,
+        "line_end": 124,
+        "file_total_lines": 179
+      },
+      "content": "2026-10-16 17:39:36 INFO unit.cinder-volume/1.juju-log server.go:405 identity-credentials:19: Entering guarded section: 'Bootstrapping'\n2026-10-16 17:39:45 WARNING unit.cinder-volume/1.juju-log server.go:405 identity-credentials:19: Cannot check leader ready as peer relation missing. Assuming it is ready.\n2026-10-16 17:39:45 INFO unit.cinder-volume/1.juju-log server.go:405 identity-credentials:19: Setting active status\n2026-10-16 17:39:45 INFO unit.cinder-volume/1.juju-log server.go:405 identity-credentials:19: Completed guarded section fully: 'Bootstrapping'\n2026-10-16 17:39:46 INFO juju.worker.uniter.operation runhook.go:186 ran \"identity-credentials-relation-changed\" hook (via hook dispatching script: dispatch)\n"
+    },
+    {
+      "id": "E6",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "unit.log",
+        "line_start": 135,
+        "line_end": 140,
+        "file_total_lines": 179
+      },
+      "content": "2026-10-16 17:41:13 WARNING unit.cinder-volume/1.juju-log server.go:405 identity-credentials:19: Cannot check leader ready as peer relation missing. Assuming it is ready.\n2026-10-16 17:41:13 INFO unit.cinder-volume/1.juju-log server.go:405 identity-credentials:19: Entering guarded section: 'Bootstrapping'\n2026-10-16 17:41:21 WARNING unit.cinder-volume/1.juju-log server.go:405 identity-credentials:19: Cannot check leader ready as peer relation missing. Assuming it is ready.\n2026-10-16 17:41:21 INFO unit.cinder-volume/1.juju-log server.go:405 identity-credentials:19: Setting active status\n2026-10-16 17:41:21 INFO unit.cinder-volume/1.juju-log server.go:405 identity-credentials:19: Completed guarded section fully: 'Bootstrapping'\n2026-10-16 17:41:22 INFO juju.worker.uniter.operation runhook.go:186 ran \"identity-credentials-relation-changed\" hook (via hook dispatching script: dispatch)\n"
+    },
+    {
+      "id": "E7",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "unit.log",
+        "line_start": 154,
+        "line_end": 179,
+        "file_total_lines": 179
+      },
+      "content": "2026-10-16 17:44:05 WARNING unit.cinder-volume/1.juju-log server.go:405 amqp:20: Cannot check leader ready as peer relation missing. Assuming it is ready.\n2026-10-16 17:44:05 INFO unit.cinder-volume/1.juju-log server.go:405 amqp:20: Entering guarded section: 'Bootstrapping'\n2026-10-16 17:44:08 WARNING unit.cinder-volume/1.juju-log server.go:405 amqp:20: Relations {'identity-credentials'} incomplete\n2026-10-16 17:44:09 WARNING unit.cinder-volume/1.juju-log server.go:405 amqp:20: Charm is waiting in section 'Bootstrapping' due to 'Not all relations are ready'\n2026-10-16 17:44:10 INFO juju.worker.uniter.operation runhook.go:186 ran \"amqp-relation-changed\" hook (via hook dispatching script: dispatch)\n2026-10-16 17:44:33 WARNING unit.cinder-volume/1.juju-log server.go:405 receive-ca-cert:21: Cannot check leader ready as peer relation missing. Assuming it is ready.\n2026-10-16 17:44:33 WARNING unit.cinder-volume/1.juju-log server.go:405 receive-ca-cert:21: Provider relation data did not pass JSON Schema validation: {'egress-subnets': '<IP_1>/32', 'ingress-address': '<IP_1>', 'private-address': '<IP_1>'}\n2026-10-16 17:44:34 INFO juju.worker.uniter.operation runhook.go:186 ran \"receive-ca-cert-relation-changed\" hook (via hook dispatching script: dispatch)\n2026-10-16 17:48:45 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.\n2026-10-16 17:48:46 INFO juju.worker.uniter.operation runhook.go:186 ran \"update-status\" hook (via hook dispatching script: dispatch)\n2026-10-16 17:53:56 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.\n2026-10-16 17:53:56 INFO juju.worker.uniter.operation runhook.go:186 ran \"update-status\" hook (via hook dispatching script: dispatch)\n2026-10-16 17:58:53 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.\n2026-10-16 17:58:54 INFO juju.worker.uniter.operation runhook.go:186 ran \"update-status\" hook (via hook dispatching script: dispatch)\n2026-10-16 18:04:25 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.\n2026-10-16 18:04:25 INFO juju.worker.uniter.operation runhook.go:186 ran \"update-status\" hook (via hook dispatching script: dispatch)\n2026-10-16 18:09:49 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.\n2026-10-16 18:09:49 INFO juju.worker.uniter.operation runhook.go:186 ran \"update-status\" hook (via hook dispatching script: dispatch)\n2026-10-16 18:15:06 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.\n2026-10-16 18:15:06 INFO juju.worker.uniter.operation runhook.go:186 ran \"update-status\" hook (via hook dispatching script: dispatch)\n2026-10-16 18:19:35 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.\n2026-10-16 18:19:35 INFO juju.worker.uniter.operation runhook.go:186 ran \"update-status\" hook (via hook dispatching script: dispatch)\n2026-10-16 18:24:16 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.\n2026-10-16 18:24:17 INFO juju.worker.uniter.operation runhook.go:186 ran \"update-status\" hook (via hook dispatching script: dispatch)\n2026-10-16 18:28:29 WARNING unit.cinder-volume/1.juju-log server.go:405 Cannot check leader ready as peer relation missing. Assuming it is ready.\n2026-10-16 18:28:30 INFO juju.worker.uniter.operation runhook.go:186 ran \"update-status\" hook (via hook dispatching script: dispatch)\n"
+    },
+    {
+      "id": "E8",
+      "kind": "primary_status_excerpt",
+      "source": {
+        "alias": "machine-status.txt",
+        "line_start": 29,
+        "line_end": 36,
+        "file_total_lines": 122
+      },
+      "content": "cinder-volume/0*                   active    idle   0        <IP_2>             \n  cinder-volume-ceph/0*            active    idle            <IP_2>             \ncinder-volume/1                    waiting   idle   2        <IP_3>              (workload) Not all relations are ready\n  cinder-volume-ceph/1             active    idle            <IP_3>              \ncinder-volume/2                    active    idle   3        <IP_4>             \n  cinder-volume-ceph/2             active    idle            <IP_4>             \ncinder-volume/3                    active    idle   6        <IP_5>              \n  cinder-volume-ceph/3             active    idle            <IP_5>              \n"
+    },
+    {
+      "id": "E9",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "runner.log",
+        "line_start": 1120,
+        "line_end": 1124,
+        "file_total_lines": 1135
+      },
+      "content": "2026-10-16 18:10:54,393 - ERROR - [localhost] Command failed: ssh -o ServerAliveInterval=60 -o ServerAliveCountMax=10 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null <HOST_1> -- sunbeam cluster resize\n2026-10-16 18:10:54,394 - ERROR - 1[localhost] STDOUT follows:\n\n2026-10-16 18:10:54,394 - ERROR - 2[localhost] STDERR follows:\nWarning: Permanently added '<HOST_1>' (ED25519) to the list of known hosts.\n"
+    },
+    {
+      "id": "E10",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "runner.log",
+        "line_start": 1130,
+        "line_end": 1130,
+        "file_total_lines": 1135
+      },
+      "content": "Error: wait timed out after 1199.9999993399997s\n"
+    },
+    {
+      "id": "E11",
+      "kind": "primary_status_excerpt",
+      "source": {
+        "alias": "machine-status.txt",
+        "line_start": 1,
+        "line_end": 2,
+        "file_total_lines": 122
+      },
+      "content": "Model               Controller          Cloud/Region          Version  SLA          Timestamp\nopenstack-machines  sunbeam-controller  smart-bobcat/default  3.6.29   unsupported  18:44:14Z\n"
+    }
+  ]
+}

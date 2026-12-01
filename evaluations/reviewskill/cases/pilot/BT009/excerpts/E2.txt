@@ -1,0 +1,3 @@
+17:50:48,534 jubilant INFO cli: juju status --model sunbeam-controller:admin/openstack-machines --format json
+17:50:48,666 sunbeam.core.juju DEBUG Application 'cinder-volume' is in status: 'waiting'
+17:50:48,666 sunbeam.core.juju DEBUG Waiting for app status 'waiting' to be ['active', 'unknown']

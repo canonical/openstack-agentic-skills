@@ -1,0 +1,97 @@
+{
+  "schema_version": "0.2",
+  "case_id": "BT012",
+  "task": "bug_triage",
+  "title": "Cloud configuration fails while creating one security-group rule",
+  "packet_type": "primary_log_excerpts",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "runner.log",
+        "line_start": 1587,
+        "line_end": 1590,
+        "file_total_lines": 3245
+      },
+      "content": "2026-10-08 20:16:10,904 - ERROR - 2[localhost] STDERR follows:\nWarning: Permanently added '<HOST_1>' (ED25519) to the list of known hosts.\r\nError configuring cloud: TerraformException()\nError: terraform command failed: /snap/openstack/1124/bin/terraform apply -input=false -auto-approve -no-color -json\n"
+    },
+    {
+      "id": "E2",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "remote-cli.log",
+        "line_start": 1660,
+        "line_end": 1661,
+        "file_total_lines": 1678
+      },
+      "content": "20:13:38,374 sunbeam.core.progress DEBUG {\"source\": \"terraform\", \"event_type\": \"apply_start\", \"message\": \"openstack_networking_secgroup_rule_v2.secgroup_rule_ping_ingress[0]: create...\", \"timestamp\": \"2026-10-08T20:13:38.372869+00:00\", \"metadata\": {\"@level\": \"info\", \"@message\": \"openstack_networking_secgroup_rule_v2.secgroup_rule_ping_ingress[0]: Creating...\", \"@module\": \"terraform.ui\", \"@timestamp\": \"2026-10-08T20:13:38.372869Z\", \"hook\": {\"resource\": {\"addr\": \"openstack_networking_secgroup_rule_v2.secgroup_rule_ping_ingress[0]\", \"module\": \"\", \"resource\": \"openstack_networking_secgroup_rule_v2.secgroup_rule_ping_ingress[0]\", \"implied_provider\": \"openstack\", \"resource_type\": \"openstack_networking_secgroup_rule_v2\", \"resource_name\": \"secgroup_rule_ping_ingress\", \"resource_key\": 0}, \"action\": \"create\"}, \"type\": \"apply_start\"}}\n20:13:38,376 sunbeam.core.progress DEBUG {\"source\": \"terraform\", \"event_type\": \"apply_start\", \"message\": \"openstack_networking_secgroup_rule_v2.secgroup_rule_ssh_ingress[0]: create...\", \"timestamp\": \"2026-10-08T20:13:38.376071+00:00\", \"metadata\": {\"@level\": \"info\", \"@message\": \"openstack_networking_secgroup_rule_v2.secgroup_rule_ssh_ingress[0]: Creating...\", \"@module\": \"terraform.ui\", \"@timestamp\": \"2026-10-08T20:13:38.376071Z\", \"hook\": {\"resource\": {\"addr\": \"openstack_networking_secgroup_rule_v2.secgroup_rule_ssh_ingress[0]\", \"module\": \"\", \"resource\": \"openstack_networking_secgroup_rule_v2.secgroup_rule_ssh_ingress[0]\", \"implied_provider\": \"openstack\", \"resource_type\": \"openstack_networking_secgroup_rule_v2\", \"resource_name\": \"secgroup_rule_ssh_ingress\", \"resource_key\": 0}, \"action\": \"create\"}, \"type\": \"apply_start\"}}\n"
+    },
+    {
+      "id": "E3",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "remote-cli.log",
+        "line_start": 1674,
+        "line_end": 1678,
+        "file_total_lines": 1678
+      },
+      "content": "20:16:10,366 sunbeam.core.progress DEBUG {\"source\": \"terraform\", \"event_type\": \"apply_errored\", \"message\": \"openstack_networking_secgroup_rule_v2.secgroup_rule_ping_ingress[0]: create errored\", \"timestamp\": \"2026-10-08T20:16:10.366040+00:00\", \"metadata\": {\"@level\": \"info\", \"@message\": \"openstack_networking_secgroup_rule_v2.secgroup_rule_ping_ingress[0]: Creation errored after 2m32s\", \"@module\": \"terraform.ui\", \"@timestamp\": \"2026-10-08T20:16:10.366040Z\", \"hook\": {\"resource\": {\"addr\": \"openstack_networking_secgroup_rule_v2.secgroup_rule_ping_ingress[0]\", \"module\": \"\", \"resource\": \"openstack_networking_secgroup_rule_v2.secgroup_rule_ping_ingress[0]\", \"implied_provider\": \"openstack\", \"resource_type\": \"openstack_networking_secgroup_rule_v2\", \"resource_name\": \"secgroup_rule_ping_ingress\", \"resource_key\": 0}, \"action\": \"create\", \"elapsed_seconds\": 152}, \"type\": \"apply_errored\"}}\n20:16:10,646 sunbeam.core.progress DEBUG {\"source\": \"terraform\", \"event_type\": \"apply_complete\", \"message\": \"openstack_networking_secgroup_rule_v2.secgroup_rule_ssh_ingress[0]: create complete (153s)\", \"timestamp\": \"2026-10-08T20:16:10.646490+00:00\", \"metadata\": {\"@level\": \"info\", \"@message\": \"openstack_networking_secgroup_rule_v2.secgroup_rule_ssh_ingress[0]: Creation complete after 2m33s [id=<UUID_1>]\", \"@module\": \"terraform.ui\", \"@timestamp\": \"2026-10-08T20:16:10.646490Z\", \"hook\": {\"resource\": {\"addr\": \"openstack_networking_secgroup_rule_v2.secgroup_rule_ssh_ingress[0]\", \"module\": \"\", \"resource\": \"openstack_networking_secgroup_rule_v2.secgroup_rule_ssh_ingress[0]\", \"implied_provider\": \"openstack\", \"resource_type\": \"openstack_networking_secgroup_rule_v2\", \"resource_name\": \"secgroup_rule_ssh_ingress\", \"resource_key\": 0}, \"action\": \"create\", \"id_key\": \"id\", \"id_value\": \"<UUID_1>\", \"elapsed_seconds\": 153}, \"type\": \"apply_complete\"}}\n20:16:10,666 sunbeam.core.terraform DEBUG Command finished. returncode=1\n20:16:10,666 sunbeam.commands.configure WARNING Error configuring cloud: TerraformException()\n20:16:10,666 sunbeam.core.common DEBUG Finished running step 'Create demonstration configuration'. Result: <ResultType.FAILED: 1>\n"
+    },
+    {
+      "id": "E4",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "neutron.log",
+        "line_start": 31441,
+        "line_end": 31443,
+        "file_total_lines": 32386
+      },
+      "content": "2026-10-08T20:16:10.350Z [wsgi-neutron-api] 2026-10-08 20:16:10.350414 2026-10-08 20:16:10.349 6073 ERROR oslo_db.api [None req-<UUID_2> <IDENTITY_1> <IDENTITY_2> - - <IDENTITY_3> <IDENTITY_3>] DB exceeded retry limit.: oslo_db.exception.RetryRequest: Callback neutron.plugins.ml2.drivers.ovn.mech_driver.mech_driver.OVNMechanismDriver._create_sg_rule_precommit-305168 failed with \"(pymysql.err.IntegrityError) (1062, \"Duplicate entry '<UUID_3>-security_group_rules' for key 'ovn_revision_numbers.PRIMARY'\")\n2026-10-08T20:16:10.350Z [wsgi-neutron-api] 2026-10-08 20:16:10.350424 [SQL: INSERT INTO ovn_revision_numbers (standard_attr_id, resource_uuid, resource_type, revision_number, created_at, updated_at) VALUES (%(standard_attr_id)s, %(resource_uuid)s, %(resource_type)s, %(revision_number)s, now(), now())]\n2026-10-08T20:16:10.350Z [wsgi-neutron-api] 2026-10-08 20:16:10.350426 [parameters: {'standard_attr_id': 336, 'resource_uuid': '<UUID_3>', 'resource_type': 'security_group_rules', 'revision_number': -1}]\n"
+    },
+    {
+      "id": "E5",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "neutron.log",
+        "line_start": 31612,
+        "line_end": 31618,
+        "file_total_lines": 32386
+      },
+      "content": "2026-10-08T20:16:10.363Z [wsgi-neutron-api] 2026-10-08 20:16:10.363869 2026-10-08 20:16:10.360 6073 ERROR neutron.api.v2.resource neutron_lib.callbacks.exceptions.CallbackFailure: Callback neutron.plugins.ml2.drivers.ovn.mech_driver.mech_driver.OVNMechanismDriver._create_sg_rule_precommit-305168 failed with \"(pymysql.err.IntegrityError) (1062, \"Duplicate entry '<UUID_3>-security_group_rules' for key 'ovn_revision_numbers.PRIMARY'\")\n2026-10-08T20:16:10.363Z [wsgi-neutron-api] 2026-10-08 20:16:10.363871 2026-10-08 20:16:10.360 6073 ERROR neutron.api.v2.resource [SQL: INSERT INTO ovn_revision_numbers (standard_attr_id, resource_uuid, resource_type, revision_number, created_at, updated_at) VALUES (%(standard_attr_id)s, %(resource_uuid)s, %(resource_type)s, %(revision_number)s, now(), now())]\n2026-10-08T20:16:10.363Z [wsgi-neutron-api] 2026-10-08 20:16:10.363872 2026-10-08 20:16:10.360 6073 ERROR neutron.api.v2.resource [parameters: {'standard_attr_id': 336, 'resource_uuid': '<UUID_3>', 'resource_type': 'security_group_rules', 'revision_number': -1}]\n2026-10-08T20:16:10.363Z [wsgi-neutron-api] 2026-10-08 20:16:10.363874 2026-10-08 20:16:10.360 6073 ERROR neutron.api.v2.resource (Background on this error at: https://sqlalche.me/e/20/gkpj)\"\n2026-10-08T20:16:10.363Z [wsgi-neutron-api] 2026-10-08 20:16:10.363875 2026-10-08 20:16:10.360 6073 ERROR neutron.api.v2.resource \n2026-10-08T20:16:10.364Z [wsgi-neutron-api] 2026-10-08 20:16:10.364586 2026-10-08 20:16:10.364 6073 INFO oslo.messaging.notification.audit.http.response [None req-<UUID_2> <IDENTITY_1> <IDENTITY_2> - - <IDENTITY_3> <IDENTITY_3>] {\"message_id\": \"<UUID_4>\", \"publisher_id\": \"mod_wsgi\", \"event_type\": \"audit.http.response\", \"priority\": \"INFO\", \"payload\": {\"typeURI\": \"http://schemas.dmtf.org/cloud/audit/1.0/event\", \"eventType\": \"activity\", \"id\": \"<UUID_5>\", \"eventTime\": \"2026-10-08T20:13:38.894688+0000\", \"action\": \"create\", \"outcome\": \"failure\", \"observer\": {\"id\": \"target\"}, \"initiator\": {\"id\": \"<IDENTITY_1>\", \"typeURI\": \"service/security/account/user\", \"name\": \"admin\", \"credential\": {\"token\": \"<SECRET_1>\", \"identity_status\": \"Confirmed\"}, \"host\": {\"address\": \"<IP_1>\", \"agent\": \"HashiCorp Terraform/1.15.8-dev (+https://www.terraform.io) Terraform Plugin SDK/v2.30.0 Terraform Provider OpenStack/3.0.0 gophercloud/v2.1.1\"}, \"project_id\": \"<IDENTITY_2>\", \"request_id\": \"req-<UUID_2>\"}, \"target\": {\"id\": \"neutron\", \"typeURI\": \"service/network/security-group-rules\", \"name\": \"neutron\", \"addresses\": [{\"url\": \"http://<IP_2>:9696\", \"name\": \"admin\"}, {\"url\": \"http://<IP_3>:80/openstack-neutron\", \"name\": \"private\"}, {\"url\": \"http://<IP_4>:80/openstack-neutron\", \"name\": \"public\"}]}, \"requestPath\": \"/openstack-neutron/v2.0/security-group-rules\", \"tags\": [\"correlation_id?value=<UUID_6>\"], \"reason\": {\"reasonType\": \"HTTP\", \"reasonCode\": \"500\"}, \"reporterchain\": [{\"role\": \"modifier\", \"reporterTime\": \"2026-10-08T20:16:10.363989+0000\", \"reporter\": {\"id\": \"target\"}}]}, \"timestamp\": \"2026-10-08 20:16:10.364252\"}\n2026-10-08T20:16:10.364Z [wsgi-neutron-api] <IP_5> - - [08/Oct/2026:20:13:38 +0000] \"POST /openstack-neutron/v2.0/security-group-rules HTTP/1.1\" 500 395 \"-\" \"HashiCorp Terraform/1.15.8-dev (+https://www.terraform.io) Terraform Plugin SDK/v2.30.0 Terraform Provider OpenStack/3.0.0 gophercloud/v2.1.1\"\n"
+    },
+    {
+      "id": "E6",
+      "kind": "primary_log_excerpt",
+      "source": {
+        "alias": "neutron.log",
+        "line_start": 31620,
+        "line_end": 31622,
+        "file_total_lines": 32386
+      },
+      "content": "2026-10-08T20:16:10.475Z [wsgi-neutron-api] 2026-10-08 20:16:10.475389 2026-10-08 20:16:10.475 6071 INFO neutron.db.ovn_revision_numbers_db [None req-<UUID_7> <IDENTITY_1> <IDENTITY_2> - - <IDENTITY_3> <IDENTITY_3>] Successfully bumped revision number for resource <UUID_1> (type: security_group_rules) to 0\n2026-10-08T20:16:10.619Z [wsgi-neutron-api] 2026-10-08 20:16:10.619229 2026-10-08 20:16:10.619 6071 INFO oslo.messaging.notification.audit.http.response [None req-<UUID_7> <IDENTITY_1> <IDENTITY_2> - - <IDENTITY_3> <IDENTITY_3>] {\"message_id\": \"<UUID_8>\", \"publisher_id\": \"mod_wsgi\", \"event_type\": \"audit.http.response\", \"priority\": \"INFO\", \"payload\": {\"typeURI\": \"http://schemas.dmtf.org/cloud/audit/1.0/event\", \"eventType\": \"activity\", \"id\": \"<UUID_9>\", \"eventTime\": \"2026-10-08T20:16:10.368567+0000\", \"action\": \"create\", \"outcome\": \"success\", \"observer\": {\"id\": \"target\"}, \"initiator\": {\"id\": \"<IDENTITY_1>\", \"typeURI\": \"service/security/account/user\", \"name\": \"admin\", \"credential\": {\"token\": \"<SECRET_1>\", \"identity_status\": \"Confirmed\"}, \"host\": {\"address\": \"<IP_1>\", \"agent\": \"HashiCorp Terraform/1.15.8-dev (+https://www.terraform.io) Terraform Plugin SDK/v2.30.0 Terraform Provider OpenStack/3.0.0 gophercloud/v2.1.1\"}, \"project_id\": \"<IDENTITY_2>\", \"request_id\": \"req-<UUID_7>\"}, \"target\": {\"id\": \"neutron\", \"typeURI\": \"service/network/security-group-rules\", \"name\": \"neutron\", \"addresses\": [{\"url\": \"http://<IP_2>:9696\", \"name\": \"admin\"}, {\"url\": \"http://<IP_3>:80/openstack-neutron\", \"name\": \"private\"}, {\"url\": \"http://<IP_4>:80/openstack-neutron\", \"name\": \"public\"}]}, \"requestPath\": \"/openstack-neutron/v2.0/security-group-rules\", \"tags\": [\"correlation_id?value=<UUID_10>\"], \"reason\": {\"reasonType\": \"HTTP\", \"reasonCode\": \"201\"}, \"reporterchain\": [{\"role\": \"modifier\", \"reporterTime\": \"2026-10-08T20:16:10.618518+0000\", \"reporter\": {\"id\": \"target\"}}]}, \"timestamp\": \"2026-10-08 20:16:10.618777\"}\n2026-10-08T20:16:10.619Z [wsgi-neutron-api] <IP_6> - - [08/Oct/2026:20:16:10 +0000] \"POST /openstack-neutron/v2.0/security-group-rules HTTP/1.1\" 201 822 \"-\" \"HashiCorp Terraform/1.15.8-dev (+https://www.terraform.io) Terraform Plugin SDK/v2.30.0 Terraform Provider OpenStack/3.0.0 gophercloud/v2.1.1\"\n"
+    },
+    {
+      "id": "E7",
+      "kind": "primary_status_excerpt",
+      "source": {
+        "alias": "status.txt",
+        "line_start": 69,
+        "line_end": 71,
+        "file_total_lines": 239
+      },
+      "content": "neutron/0*                     active    idle   <IP_7>          \nneutron/1                      active    idle   <IP_8>           \nneutron/2                      active    idle   <IP_9>          \n"
+    },
+    {
+      "id": "E8",
+      "kind": "primary_status_excerpt",
+      "source": {
+        "alias": "status.txt",
+        "line_start": 1,
+        "line_end": 2,
+        "file_total_lines": 239
+      },
+      "content": "Model      Controller          Cloud/Region               Version  SLA          Timestamp\nopenstack  sunbeam-controller  master-drum-k8s/localhost  3.6.29   unsupported  20:45:12Z\n"
+    }
+  ]
+}

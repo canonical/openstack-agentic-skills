@@ -1,0 +1,183 @@
+{
+  "schema_version": "0.1",
+  "version": "pilot-v0.1-draft",
+  "created_on": "2026-10-23",
+  "split": "development",
+  "ready_for_model_runs": false,
+  "annotation_status": "draft_unreviewed",
+  "case_ids": [
+    "BT001",
+    "BT002",
+    "BT003",
+    "BT004",
+    "BT005",
+    "BT006"
+  ],
+  "case_count": 6,
+  "real_public_bug_count": 6,
+  "human_approved_case_count": 0,
+  "source_policy": "Curated current descriptions, not original-submission replay",
+  "verification_boundary": "Artifact/schema/reference integrity only; no live bug reproductions or model calls",
+  "artifacts": [
+    {
+      "path": "README.md",
+      "sha256": "eb26cd685311a92883f8de256adfb31ed3007c8537be8900c93e2b362ac2bb3e"
+    },
+    {
+      "path": "cases/pilot/BT001/input.json",
+      "sha256": "3992f9938020fb95688e8884233e204549662e1b786b12bd61fd6aed7f671b15"
+    },
+    {
+      "path": "cases/pilot/BT002/input.json",
+      "sha256": "cafdbe3508e084d4e21eab4906d4f8a943256f947a0c7d430109fb290b013025"
+    },
+    {
+      "path": "cases/pilot/BT003/input.json",
+      "sha256": "aca4fabc2fbb0c5d33a02d9041333842e6679c5eea4a4d22e77c46b01b1ed03d"
+    },
+    {
+      "path": "cases/pilot/BT004/input.json",
+      "sha256": "9d2e092e6f51cbe748da70f84c0ccd8c8e96c99d1556f284c35b3085f6b26180"
+    },
+    {
+      "path": "cases/pilot/BT005/input.json",
+      "sha256": "5950f3238335da2651984dd5044245a1f8a9e0ae2981ac124f486b830c59fda7"
+    },
+    {
+      "path": "cases/pilot/BT006/input.json",
+      "sha256": "3d1a9d273c3f9cdc499c58897c41fe9151f32093eafcd41ff92da8b5fe533e58"
+    },
+    {
+      "path": "docs/case-format.md",
+      "sha256": "c6d099347c97a26ef0f61a4819ab185987345c9edcbbb21ef8db44f1a84cd534"
+    },
+    {
+      "path": "docs/scoring-rubric.md",
+      "sha256": "cad1651403bfd4bcc038966ad6534fec3476011d9c87de2738d3c0198eb61a47"
+    },
+    {
+      "path": "docs/verification.md",
+      "sha256": "45a200651bf3eaf22842fe1fdb8c4b03a16bd4408e9e8968a1d61949a8f3db81"
+    },
+    {
+      "path": "evaluator/REVIEW.md",
+      "sha256": "8c577f5dd2c8cc239faaeeed7af8e98444f328a409e2dba2d0388f820dd99d83"
+    },
+    {
+      "path": "evaluator/pilot/BT001/provenance.json",
+      "sha256": "b2e6f3c90e76c7781ed4e082963dcad440bd32ca81a78360eae722326ebf746e"
+    },
+    {
+      "path": "evaluator/pilot/BT001/reference.json",
+      "sha256": "8fbddaa54823a8a72fcffefc8f07fdd3f8f1b0eb3b89fe5bde53a5f86194dd5b"
+    },
+    {
+      "path": "evaluator/pilot/BT001/source-facts.json",
+      "sha256": "1fed4ea3a558f9eea309ca2b72858e6c403e8fb1b3236a3d72c55682f47df900"
+    },
+    {
+      "path": "evaluator/pilot/BT002/provenance.json",
+      "sha256": "2de673cbf94e019e7ff3dfa62403b7560b41889139469976e6392845ee2c4de2"
+    },
+    {
+      "path": "evaluator/pilot/BT002/reference.json",
+      "sha256": "9acd15c3ef16efa166c2f3dd6dffe2bbab2b01d0c233ca39a4adc06b5c546f21"
+    },
+    {
+      "path": "evaluator/pilot/BT002/source-facts.json",
+      "sha256": "b88417673bb53d8210af9bf9fe7478eb56c816d62dec368a1887311446309703"
+    },
+    {
+      "path": "evaluator/pilot/BT003/provenance.json",
+      "sha256": "343deafcc7aa2fabd27381188fd23ec7aafd953965624c473559e3110f734746"
+    },
+    {
+      "path": "evaluator/pilot/BT003/reference.json",
+      "sha256": "199e7d61bf419abd1ef67719438c39f752a030187c79439aa54ab982e24019f1"
+    },
+    {
+      "path": "evaluator/pilot/BT003/source-facts.json",
+      "sha256": "499b5d6e64372d1c675651433ade877f642299d7ad3c6d4bb98711126778beff"
+    },
+    {
+      "path": "evaluator/pilot/BT004/provenance.json",
+      "sha256": "6fce1a1d4aa9be92dcef0a26d41284b5e79554d08b5e5e490613a5e448bd3370"
+    },
+    {
+      "path": "evaluator/pilot/BT004/reference.json",
+      "sha256": "d4998aafc928c336968c62bcee33f224e038381cc4ab890e73e012e909f9e767"
+    },
+    {
+      "path": "evaluator/pilot/BT004/source-facts.json",
+      "sha256": "a2d4be6cabf067b0dcb7cdbc441eabd9719b9ca90baa837e57ce296ef4966f43"
+    },
+    {
+      "path": "evaluator/pilot/BT005/provenance.json",
+      "sha256": "47838fdc6fb23b5c83d90b335d8a30692341b55e8dc95d196720a130b0caf4ed"
+    },
+    {
+      "path": "evaluator/pilot/BT005/reference.json",
+      "sha256": "4f8f094e30ab41e1cbe8b627789d5b5281fd7b50a651712ed7a518e2640644da"
+    },
+    {
+      "path": "evaluator/pilot/BT005/source-facts.json",
+      "sha256": "e55918ea9d1d7675b7029c078501e5b93cfd4001e1b78e39aab18bce0b291220"
+    },
+    {
+      "path": "evaluator/pilot/BT006/provenance.json",
+      "sha256": "80885c734c5022057444e2a99954f2c4fdaa508554a04e0e4402174486e2963f"
+    },
+    {
+      "path": "evaluator/pilot/BT006/reference.json",
+      "sha256": "2c85b0c7b6cf25a5b5797add22c08ee3036b6e0ebe8d81b6d95998a7448e75c2"
+    },
+    {
+      "path": "evaluator/pilot/BT006/source-facts.json",
+      "sha256": "2f7d746d3eaef27d18623487e7de9944592147f21735518a018ad088aca872f4"
+    },
+    {
+      "path": "personalities/common.md",
+      "sha256": "def04e19597ebb83aae1574d2b13d2c33d9205d5d563bde2fe1a2064e534fda9"
+    },
+    {
+      "path": "personalities/developer.md",
+      "sha256": "f57908d661409a1a9a12666fff2216b96c72100feb40647ee329c6b98c3eaf58"
+    },
+    {
+      "path": "personalities/product-manager.md",
+      "sha256": "67630ac9b57f4711d364bf6c7e1a0ef321a6c5bbedc0a953e5f8fd8d2f2b0218"
+    },
+    {
+      "path": "personalities/security.md",
+      "sha256": "391874aa4dc36e6de8a158039c29d902f33e9f440e6dc8d484cb69ae58f784ec"
+    },
+    {
+      "path": "personalities/sre.md",
+      "sha256": "f8a44963ded6c941bc9bebd29a75f2198348648ce83eff00d9f714a776ec15a1"
+    },
+    {
+      "path": "schemas/assessment.schema.json",
+      "sha256": "9bd07d5d3e986b0df7513afdda9c1c9e3d2aacd04fb1b116cc27f7741b805603"
+    },
+    {
+      "path": "schemas/case.schema.json",
+      "sha256": "10173d32f850ea1e377eafa7fa7b9841075dcdca6ec5b0b8fc87c6c21d4e18e0"
+    },
+    {
+      "path": "schemas/reference.schema.json",
+      "sha256": "6d81d17a9881e0cc15a0a08da0ad15b465d64314e49e683befbc5c1932cfa23d"
+    },
+    {
+      "path": "schemas/scorecard.schema.json",
+      "sha256": "c8ef8328ee366a90077cfd6ace45fb6b272cf36ba9d06d8ee847ba65e741fb3d"
+    },
+    {
+      "path": "tasks/bug-triage.md",
+      "sha256": "d61ea445d7c163c65e160df1290d68cb61cee180a5984db91502e238e0771bfb"
+    },
+    {
+      "path": "tools/validate_pilot.py",
+      "sha256": "b5e2bb92ba9cfb77f9bc1cd742120f0dd9c00c93fb8531bfd3b1a4dcc4cddec2"
+    }
+  ]
+}

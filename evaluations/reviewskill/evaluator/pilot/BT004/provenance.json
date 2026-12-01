@@ -1,0 +1,41 @@
+{
+  "schema_version": "0.1",
+  "case_id": "BT004",
+  "origin": "real_public_openstack_ecosystem_bug",
+  "source_url": "https://bugs.launchpad.net/bugs/2142633",
+  "api_url": "https://api.launchpad.net/1.0/bugs/2142633",
+  "source_title": "Sunbeam storage tries to deploy non-existing charm",
+  "retrieved_at": "2026-10-23T19:10:25.715021+00:00",
+  "source_created_at": "2026-02-24T21:28:28.675425+00:00",
+  "source_updated_at": "2026-06-03T20:50:33.469663+00:00",
+  "raw_api_sha256": "b37212963436f9d9ae6b7adb0b839100bb7057f460c90dd9f5bcee5602c27bb1",
+  "source_description_sha256": "46afc39243ee7b1959c62b70b62ef8b4db0b6f9d8cf3be1710052a30c365ed59",
+  "source_bytes_distributed": false,
+  "historical_cutoff": null,
+  "selection_policy": "Use only facts from the current description. Curated paraphrase, not original-submission replay. Exclude comments, tracker labels, fixes, and later advisories from model inputs.",
+  "transformations": [
+    "Paraphrased selected factual statements; reported evidence remains attributed.",
+    "Omitted personal names, UUIDs, MAC/IP addresses, hostnames, full package dumps, and unnecessary output.",
+    "Omitted bug IDs, URLs, status, assignee, CVE and advisory labels, and resolution metadata from model inputs.",
+    "Missing information is described as a packet limitation; no claim is made that it was absent from the full bug history."
+  ],
+  "evidence_mapping": [
+    {
+      "evidence_id": "E1",
+      "source_field": "description",
+      "source_section": "Reproduce section"
+    },
+    {
+      "evidence_id": "E2",
+      "source_field": "description",
+      "source_section": "Expected and Observed sections"
+    },
+    {
+      "evidence_id": "E3",
+      "source_field": "description",
+      "source_section": "Source link and final speculation"
+    }
+  ],
+  "contamination_risk": "Public historical case; not proven unseen by any model. Neutralization does not establish decontamination.",
+  "reference_basis": "The supplied packet only. Eventual tracker resolution is not a grading oracle."
+}

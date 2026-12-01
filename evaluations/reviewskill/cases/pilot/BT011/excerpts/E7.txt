@@ -1,0 +1,1 @@
+openstack   7m27s       Normal    Pulled      pod/glance-0      Successfully pulled image "registry.jujucharms.<OPAQUE_3>@sha256:<OPAQUE_4>" in 1h12m36.231s (1h12m36.231s including waiting). Image size: 822064662 bytes.

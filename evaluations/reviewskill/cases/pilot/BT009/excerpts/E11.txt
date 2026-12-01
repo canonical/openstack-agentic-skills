@@ -1,0 +1,2 @@
+Model               Controller          Cloud/Region          Version  SLA          Timestamp
+openstack-machines  sunbeam-controller  smart-bobcat/default  3.6.29   unsupported  18:44:14Z

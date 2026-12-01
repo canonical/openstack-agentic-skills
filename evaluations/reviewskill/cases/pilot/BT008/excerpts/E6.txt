@@ -1,0 +1,9 @@
+2026-10-14T22:51:29.958Z [pebble] Service "wsgi-cinder-api" still running after SIGTERM and SIGKILL
+2026-10-14T22:51:29.958Z [pebble] Change 58 task (Stop service "wsgi-cinder-api") failed: cannot stop service: process still running after SIGTERM and SIGKILL
+2026-10-14T22:51:29.968Z [pebble] GET /v1/notices?after=2026-10-14T22%3A51%3A29.312529789Z&timeout=30s&users=all 645.471588ms 200 (http+unix)
+2026-10-14T22:51:29.968Z [pebble] GET /v1/changes/58/wait?timeout=4.000s 655.521089ms 200 (http+unix)
+2026-10-14T22:51:34.842Z [pebble] Check "online" failure 1/3: exit status 1
+2026-10-14T22:51:44.837Z [pebble] Check "online" failure 2/3: exit status 1
+2026-10-14T22:51:54.838Z [pebble] Check "online" failure 3/3: exit status 1
+2026-10-14T22:51:54.838Z [pebble] Check "online" threshold 3 hit, triggering action and recovering
+2026-10-14T22:51:54.838Z [pebble] Change 4 task (Perform exec check "online") failed: exit status 1; * apache2 is not running

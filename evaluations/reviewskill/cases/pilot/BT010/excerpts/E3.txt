@@ -1,0 +1,7 @@
+- <HOST_3>
+- <HOST_4>
+- <HOST_5>
+- <HOST_6>
+- <HOST_7>
+- <HOST_1>
+- <HOST_2>

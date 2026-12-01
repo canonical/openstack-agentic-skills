@@ -1,13 +1,31 @@
 ---
 name: reviewskill
-description: Prepare and perform deterministic all-rubric code reviews for working-tree changes, branch/range diffs, GitHub pull requests, or complete repositories. Use when the user asks for a code review.
+description: Prepare and perform all-rubric code reviews for working-tree changes, branch/range diffs, GitHub pull requests, or complete repositories. Also run independent personality assessments when explicitly requested for a GitHub PR. Use when the user asks for a code review.
 ---
 
 # Review Skill
 
-Requirements: `python3` and `git`; GitHub PR reviews additionally require an authenticated `gh` CLI.
+Requirements: `python3` and `git`. The standard GitHub PR path additionally
+requires `gh`; private repositories require authentication. The personality path
+has separate [engine requirements](engine/README.md).
 
 Resolve all relative paths below against this skill directory.
+
+## Choose the execution path
+
+Use the standard packet workflow below for an ordinary code review. It uses the
+current agent and all nine rubrics; it does not launch additional models.
+
+When the user explicitly requests independent personality assessments for a
+GitHub pull request, follow [Personality reviews](references/personality-reviews.md)
+and return the runner's draft and artifact location. Do not also perform the
+standard workflow or replace failed assessments with your own conclusions.
+Personality review currently supports GitHub PRs only; it does not add working-tree,
+branch or repository support to the imported engine.
+
+The bundled engine also retains its bug-packet CLI and evaluation tools. They
+are documented in [the engine README](engine/README.md); bug triage is a separate
+task from this code-review workflow.
 
 ## Scope selection
 

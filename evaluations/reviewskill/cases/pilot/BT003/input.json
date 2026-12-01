@@ -1,0 +1,29 @@
+{
+  "schema_version": "0.2",
+  "case_id": "BT003",
+  "task": "bug_triage",
+  "title": "A reused DPU representor name collides with an existing OVS row",
+  "packet_type": "curated_current_description",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "reporter_statement",
+      "content": "Reported environment: OpenStack 2024.1 Caracal, ovn-chassis channel 24.03/stable, ML2/OVN remote-managed ports, and NVIDIA BlueField-3/ConnectX-7 SR-IOV offload in switchdev mode with a DOCA datapath."
+    },
+    {
+      "id": "E2",
+      "kind": "reported_command_output",
+      "content": "After instance deletion and later VF reuse, the reporter observed an OVSDB transaction failure: two Port rows would have the same name pf0vf63. One row was being inserted by the transaction; the other already existed and was not modified by it. The reporter says the representor row can remain indefinitely."
+    },
+    {
+      "id": "E3",
+      "kind": "reported_command_output",
+      "content": "The existing representor's external_ids include an iface-id referring to an OpenStack port and ovn-plugged=representor. The associated OpenStack port is remote-managed, DOWN, and unbound, with empty binding_host_id, device_id, and device_owner. These are reported state observations, not synchronized NB/SB/OVS snapshots."
+    },
+    {
+      "id": "E4",
+      "kind": "reporter_statement",
+      "content": "A newly created port reportedly stays DOWN without connectivity. The reporter says deleting stale OpenStack ports unblocks VF attachment and attributes the problem to cleanup after instance deletion. The packet does not include a complete deletion timeline, port creation ownership, or evidence establishing which component failed to clean up."
+    }
+  ]
+}

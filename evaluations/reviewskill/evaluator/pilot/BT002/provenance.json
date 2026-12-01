@@ -1,0 +1,51 @@
+{
+  "schema_version": "0.1",
+  "case_id": "BT002",
+  "origin": "real_public_openstack_ecosystem_bug",
+  "source_url": "https://bugs.launchpad.net/bugs/2170547",
+  "api_url": "https://api.launchpad.net/1.0/bugs/2170547",
+  "source_title": "microovn charm retains stale Blocked status after backend recovery",
+  "retrieved_at": "2026-10-23T19:10:27.324461+00:00",
+  "source_created_at": "2026-10-12T08:11:27.689092+00:00",
+  "source_updated_at": "2026-10-15T09:54:28.445632+00:00",
+  "raw_api_sha256": "12a4f4b0ab1106af14fe9ed3108d97cf58ef09a4bb3474f00c5cfe7719b69b37",
+  "source_description_sha256": "cf369245a39ac7469f63b40c3d232d41af13ef53455cf3481a3ac8240a1dee50",
+  "source_bytes_distributed": false,
+  "historical_cutoff": null,
+  "selection_policy": "Use only facts from the current description. Curated paraphrase, not original-submission replay. Exclude comments, tracker labels, fixes, and later advisories from model inputs.",
+  "transformations": [
+    "Paraphrased selected factual statements; reported evidence remains attributed.",
+    "Omitted personal names, UUIDs, MAC/IP addresses, hostnames, full package dumps, and unnecessary output.",
+    "Omitted bug IDs, URLs, status, assignee, CVE and advisory labels, and resolution metadata from model inputs.",
+    "Missing information is described as a packet limitation; no claim is made that it was absent from the full bug history."
+  ],
+  "evidence_mapping": [
+    {
+      "evidence_id": "E1",
+      "source_field": "description",
+      "source_section": "Environment"
+    },
+    {
+      "evidence_id": "E2",
+      "source_field": "description",
+      "source_section": "Steps to reproduce and Actual result"
+    },
+    {
+      "evidence_id": "E3",
+      "source_field": "description",
+      "source_section": "Evidence collected: hook and direct status results"
+    },
+    {
+      "evidence_id": "E4",
+      "source_field": "description",
+      "source_section": "Evidence collected: installed method behavior"
+    },
+    {
+      "evidence_id": "E5",
+      "source_field": "description",
+      "source_section": "Final evidence bullets and trigger limitation"
+    }
+  ],
+  "contamination_risk": "Public historical case; not proven unseen by any model. Neutralization does not establish decontamination.",
+  "reference_basis": "The supplied packet only. Eventual tracker resolution is not a grading oracle."
+}

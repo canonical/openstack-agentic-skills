@@ -1,0 +1,20 @@
+2026-10-14T23:01:59.519Z [container-agent] 2026-10-14 23:01:59 INFO juju-log Persisting configuration changes to file
+2026-10-14T23:01:59.615Z [container-agent] 2026-10-14 23:01:59 INFO juju-log Configuration change requires restart
+2026-10-14T23:01:59.631Z [container-agent] 2026-10-14 23:01:59 INFO juju-log etcd backend not configured; selecting peer backend.
+2026-10-14T23:01:59.651Z [container-agent] 2026-10-14 23:01:59 INFO juju-log Operation restart added to the peer queue.
+2026-10-14T23:01:59.677Z [container-agent] 2026-10-14 23:01:59 INFO juju-log Starting scheduling.
+2026-10-14T23:01:59.691Z [container-agent] 2026-10-14 23:01:59 INFO juju-log Lock granted to unit=mysql/0.
+2026-10-14T23:01:59.703Z [container-agent] 2026-10-14 23:01:59 INFO juju-log Started peer-rollingops-async-worker process with PID 73262
+2026-10-14T23:02:00.223Z [container-agent] 2026-10-14 23:02:00 INFO juju.worker.uniter.operation runhook.go:186 ran "config-changed" hook (via hook dispatching script: dispatch)
+2026-10-14T23:02:08.328Z [container-agent] 2026-10-14 23:02:08 INFO juju-log restart:9: Current granted_unit=mysql/0. No new unit will be scheduled.
+2026-10-14T23:02:08.763Z [container-agent] 2026-10-14 23:02:08 INFO juju.worker.uniter.operation runhook.go:186 ran "restart-relation-changed" hook (via hook dispatching script: dispatch)
+2026-10-14T23:02:12.741Z [container-agent] 2026-10-14 23:02:12 INFO juju-log Executing rollingop on peer backend.
+2026-10-14T23:02:12.755Z [container-agent] 2026-10-14 23:02:12 INFO juju-log Executing callback_id=restart, attempt=0
+2026-10-14T23:02:14.576Z [container-agent] 2026-10-14 23:02:14 ERROR juju-log Operation failed: restart: 'pop from an empty set'
+2026-10-14T23:02:14.576Z [container-agent] Traceback (most recent call last):
+2026-10-14T23:02:14.576Z [container-agent]   File "/var/lib/juju/agents/unit-mysql-0/charm/venv/lib/python3.10/site-packages/charmlibs/rollingops/_peer/_backend.py", line 395, in _on_run_with_lock
+2026-10-14T23:02:14.576Z [container-agent]     result = callback(**operation.kwargs)
+2026-10-14T23:02:14.576Z [container-agent]   File "/var/lib/juju/agents/unit-mysql-0/charm/src/charm.py", line 690, in _restart
+2026-10-14T23:02:14.576Z [container-agent]     new_primary = self.get_unit_address(self.peers.units.pop())
+2026-10-14T23:02:14.576Z [container-agent] KeyError: 'pop from an empty set'
+2026-10-14T23:02:14.582Z [container-agent] 2026-10-14 23:02:14 INFO juju-log Operation restart executed with result retry-release.

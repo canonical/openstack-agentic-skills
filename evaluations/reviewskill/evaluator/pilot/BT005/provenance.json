@@ -1,0 +1,36 @@
+{
+  "schema_version": "0.1",
+  "case_id": "BT005",
+  "origin": "real_public_openstack_ecosystem_bug",
+  "source_url": "https://bugs.launchpad.net/bugs/1596443",
+  "api_url": "https://api.launchpad.net/1.0/bugs/1596443",
+  "source_title": "OSC doesn't support creating volume backup forcedly.",
+  "retrieved_at": "2026-10-23T19:10:23.666938+00:00",
+  "source_created_at": "2016-06-27T08:19:08.665710+00:00",
+  "source_updated_at": "2016-08-22T12:22:13.504861+00:00",
+  "raw_api_sha256": "c2bc2b25a95ac3bab4aec312a6faef75e29f529ab3d59d6962709de603869b58",
+  "source_description_sha256": "9c0751a20ff8b8fee078d4317a206742ae5448918d439f1a9734b22516657782",
+  "source_bytes_distributed": false,
+  "historical_cutoff": null,
+  "selection_policy": "Use only facts from the current description. Curated paraphrase, not original-submission replay. Exclude comments, tracker labels, fixes, and later advisories from model inputs.",
+  "transformations": [
+    "Paraphrased selected factual statements; reported evidence remains attributed.",
+    "Omitted personal names, UUIDs, MAC/IP addresses, hostnames, full package dumps, and unnecessary output.",
+    "Omitted bug IDs, URLs, status, assignee, CVE and advisory labels, and resolution metadata from model inputs.",
+    "Missing information is described as a packet limitation; no claim is made that it was absent from the full bug history."
+  ],
+  "evidence_mapping": [
+    {
+      "evidence_id": "E1",
+      "source_field": "description",
+      "source_section": "Description: Cinder V2 support statement"
+    },
+    {
+      "evidence_id": "E2",
+      "source_field": "description",
+      "source_section": "Description: OpenStackClient support statement"
+    }
+  ],
+  "contamination_risk": "Public historical case; not proven unseen by any model. Neutralization does not establish decontamination.",
+  "reference_basis": "The supplied packet only. Eventual tracker resolution is not a grading oracle."
+}

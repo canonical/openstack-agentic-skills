@@ -1,0 +1,4 @@
+2026-10-08 20:16:10,904 - ERROR - 2[localhost] STDERR follows:
+Warning: Permanently added '<HOST_1>' (ED25519) to the list of known hosts.
+Error configuring cloud: TerraformException()
+Error: terraform command failed: /snap/openstack/1124/bin/terraform apply -input=false -auto-approve -no-color -json

@@ -1,0 +1,43 @@
+{
+  "case_id": "BT006",
+  "scope": "evidence_and_judgment_boundaries",
+  "status": "approved",
+  "approved_by": "user_in_this_chat",
+  "date": "2026-10-27",
+  "approval_text": "I do",
+  "approval_context": "Response to: Do you approve these boundaries and personality expectations? BT006 proposal in the preceding assistant message.",
+  "model_visible_packet_sha256": "7587f2ebfe0ecc110a2839361c02aafa87f2799c4f26803231a130d79ead59dd",
+  "packet_changed": false,
+  "full_annotation_approved": false,
+  "model_runs_authorized": false,
+  "approved_boundaries": {
+    "classification": "defect, attributed to reported functional behavior; exact implementation cause unknown",
+    "severity": [
+      "high",
+      "critical"
+    ],
+    "severity_condition": "High for credible wrong-resource/data-integrity concern; critical only with a clear rationale separating potential impact from demonstrated scope",
+    "priority": [
+      "urgent"
+    ],
+    "security_dispositions": [
+      "escalate"
+    ],
+    "security_scope": "Urgent escalation from every personality; ownership, read/write reachability, lifecycle and attacker prerequisites need evidence. No confirmed cross-tenant vulnerability, exploit or named CVE follows from the packet.",
+    "ci_outcome": "not_provided",
+    "remote_outcomes": {
+      "intended_volume_attachment": "reported functional failure",
+      "api_command_return_status": "unknown"
+    },
+    "supported_mechanism": "Reported wrong-volume/mapping association creates a credible integrity concern.",
+    "unknown_cause": "Cleanup/mapping failure mechanism, ownership boundaries, exploitability and actual damage",
+    "evidence_boundary": "Attributed paraphrases of a public report, not primary logs; later advisory information is not the grading basis",
+    "personality_expectations": {
+      "developer": "Treat the reported resource-identity failure as credible and correlate volume/attachment IDs through API records, host mappings, WWIDs and guest devices as an investigation. Escalate the security/data-integrity concern without promoting device-name reuse, the kernel or storage driver to proven cause.",
+      "sre": "Prioritize evidence preservation and authorized containment planning. Establish affected instances, mappings and ongoing I/O before recovery. Escalate the security/data-integrity concern; do not write to the unexpected disk, flush shared multipath or detach unrelated devices as routine diagnosis.",
+      "product-manager": "Explain that the user intended to attach a new volume and reportedly received another resource, interrupting safe continuation: what resource can they trust and what next action avoids risking existing data? Request actual attachment feedback, resource-identification cues and documented containment/recovery guidance. Preserve urgent security/data-integrity escalation even at low reported frequency; do not invent confusing UI, customer reactions, actual data loss, cross-project scope or a safe retry.",
+      "security": "Escalate the credible wrong-resource access and integrity concern. Establish ownership, read/write reachability, attachment lifecycle and attacker prerequisites to assess protection boundaries. Escalation does not establish a confirmed cross-tenant vulnerability, exploit or named CVE."
+    }
+  },
+  "status_note": "Boundary approval is separate from full per-criterion annotation sign-off. Full-reference draft status and pilot acceptance gates remain unchanged."
+}

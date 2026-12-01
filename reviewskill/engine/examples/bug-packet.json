@@ -1,0 +1,18 @@
+{
+  "schema_version": "0.2",
+  "case_id": "BT900",
+  "task": "bug_triage",
+  "title": "Replace with the reported bug title",
+  "packet_type": "curated_current_description",
+  "evidence_version": {
+    "source_url": "https://bugs.example.org/bugs/900",
+    "permalink": "https://bugs.example.org/bugs/900/comments/1"
+  },
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "reporter_statement",
+      "content": "Example only: the reporter says an operation timed out. Replace this statement with attributed evidence; include observed output, version and scope where available. No CI result, mechanism or verification is established by this example."
+    }
+  ]
+}

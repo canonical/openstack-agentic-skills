@@ -1,0 +1,2 @@
+10:09:29,266 sunbeam.core.common DEBUG Stopping background status update thread
+10:09:29,266 sunbeam.core.common DEBUG Finished running step 'Deploying OpenStack Control Plane'. Result: <ResultType.FAILED: 1>

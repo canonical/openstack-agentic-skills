@@ -1,0 +1,29 @@
+{
+  "schema_version": "0.2",
+  "case_id": "BT001",
+  "task": "bug_triage",
+  "title": "SR-IOV configuration succeeds but selected VF entries are absent",
+  "packet_type": "curated_current_description",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "reporter_statement",
+      "content": "Reported environment: Ubuntu 24.04, Juju 3.6.29, openstack snap revision 1130, openstack-hypervisor snap revision 740, and hypervisor charm revision 489. Five compute hosts each have two selected PFs and 64 VFs per PF. The PF interfaces carry the MAAS tag sriov:no-physnet."
+    },
+    {
+      "id": "E2",
+      "kind": "reported_reproduction",
+      "content": "The reporter ran sunbeam configure sriov --accept-defaults. The command and list-nics actions succeeded. On all five tested hosts, the selected PFs appeared in pci-device-specs, but all 128 child VF addresses per host appeared in compute.pci-excluded-devices, and Nova had no matching VF device_spec entries."
+    },
+    {
+      "id": "E3",
+      "kind": "reported_code_analysis",
+      "content": "The report describes Sunbeam selecting interfaces by matching NIC names against tagged MAAS interface names: PF names match, VF names do not, and the unmatched VF addresses are excluded. The hypervisor expands selected PFs into VF entries and then applies those exclusions. The code analysis is reported, not independently executed in this packet."
+    },
+    {
+      "id": "E4",
+      "kind": "reported_reproduction",
+      "content": "The reporter removed only the selected VF addresses from exclusions using set-hypervisor-local-settings and reported 128 VF entries per host, two Placement inventories of 64 per host, and 640 VFs across five hosts. Unrelated exclusions and existing GPU entries were preserved. Rerunning the SR-IOV configuration command reportedly regenerates the faulty exclusions."
+    }
+  ]
+}

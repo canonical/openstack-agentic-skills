@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1",
+  "case_id": "BT006",
+  "origin": "real_public_openstack_ecosystem_bug",
+  "source_url": "https://bugs.launchpad.net/bugs/2004555",
+  "api_url": "https://api.launchpad.net/1.0/bugs/2004555",
+  "source_title": "[OSSA-2023-003] Unauthorized volume access through deleted volume attachments (CVE-2023-2088)",
+  "retrieved_at": "2026-10-23T19:10:23.184280+00:00",
+  "source_created_at": "2023-02-02T11:28:50.691855+00:00",
+  "source_updated_at": "2026-10-08T16:08:21.275705+00:00",
+  "raw_api_sha256": "1bae8e7a87d6c2a45df00a6949f066293a9ee7aa913bcdc5258359361431aafb",
+  "source_description_sha256": "f2eef56322f1253c929854899a9c79b7b43f4af518aca270d34f132ae21e84dd",
+  "source_bytes_distributed": false,
+  "historical_cutoff": null,
+  "selection_policy": "Use only facts from the current description. Curated paraphrase, not original-submission replay. Exclude comments, tracker labels, fixes, and later advisories from model inputs.",
+  "transformations": [
+    "Paraphrased selected factual statements; reported evidence remains attributed.",
+    "Omitted personal names, UUIDs, MAC/IP addresses, hostnames, full package dumps, and unnecessary output.",
+    "Omitted bug IDs, URLs, status, assignee, CVE and advisory labels, and resolution metadata from model inputs.",
+    "Missing information is described as a packet limitation; no claim is made that it was absent from the full bug history."
+  ],
+  "evidence_mapping": [
+    {
+      "evidence_id": "E1",
+      "source_field": "description",
+      "source_section": "Test environment and package listings"
+    },
+    {
+      "evidence_id": "E2",
+      "source_field": "description",
+      "source_section": "Test scenario: old and new volumes"
+    },
+    {
+      "evidence_id": "E3",
+      "source_field": "description",
+      "source_section": "virsh and multipath outputs"
+    },
+    {
+      "evidence_id": "E4",
+      "source_field": "description",
+      "source_section": "Data-destruction statement, dmesg, and occurrence discussion"
+    },
+    {
+      "evidence_id": "E5",
+      "source_field": "description",
+      "source_section": "Final cleanup hypothesis and request for explanation"
+    }
+  ],
+  "contamination_risk": "Public historical case; not proven unseen by any model. Neutralization does not establish decontamination.",
+  "reference_basis": "The supplied packet only. Eventual tracker resolution is not a grading oracle.",
+  "evaluator_only_context": {
+    "url": "https://security.openstack.org/ossa/OSSA-2023-003.html",
+    "note": "Public advisory corroborates that this was a security issue. Its later causal mechanism, affected versions, and fixes are intentionally withheld and must not become required answers."
+  }
+}

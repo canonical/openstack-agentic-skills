@@ -1,0 +1,26 @@
+{
+  "case_id": "BT003",
+  "note": "Frozen curator-selected facts, not a verbatim raw source archive or independent verification. Validate against source during human review.",
+  "facts": [
+    {
+      "evidence_id": "E1",
+      "source_section": "Environment",
+      "paraphrase": "Reported environment: OpenStack 2024.1 Caracal, ovn-chassis channel 24.03/stable, ML2/OVN remote-managed ports, and NVIDIA BlueField-3/ConnectX-7 SR-IOV offload in switchdev mode with a DOCA datapath."
+    },
+    {
+      "evidence_id": "E2",
+      "source_section": "OVSDB transaction error and preceding description",
+      "paraphrase": "After instance deletion and later VF reuse, the reporter observed an OVSDB transaction failure: two Port rows would have the same name pf0vf63. One row was being inserted by the transaction; the other already existed and was not modified by it. The reporter says the representor row can remain indefinitely."
+    },
+    {
+      "evidence_id": "E3",
+      "source_section": "Interface and OpenStack port output",
+      "paraphrase": "The existing representor's external_ids include an iface-id referring to an OpenStack port and ovn-plugged=representor. The associated OpenStack port is remote-managed, DOWN, and unbound, with empty binding_host_id, device_id, and device_owner. These are reported state observations, not synchronized NB/SB/OVS snapshots."
+    },
+    {
+      "evidence_id": "E4",
+      "source_section": "Final new-port status and deletion observation",
+      "paraphrase": "A newly created port reportedly stays DOWN without connectivity. The reporter says deleting stale OpenStack ports unblocks VF attachment and attributes the problem to cleanup after instance deletion. The packet does not include a complete deletion timeline, port creation ownership, or evidence establishing which component failed to clean up."
+    }
+  ]
+}

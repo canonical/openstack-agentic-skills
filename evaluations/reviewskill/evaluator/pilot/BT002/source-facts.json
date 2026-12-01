@@ -1,0 +1,31 @@
+{
+  "case_id": "BT002",
+  "note": "Frozen curator-selected facts, not a verbatim raw source archive or independent verification. Validate against source during human review.",
+  "facts": [
+    {
+      "evidence_id": "E1",
+      "source_section": "Environment",
+      "paraphrase": "Reported environment: Juju 3.6.29, microovn charm revision 272 on 26.03/stable, and MicroOVN snap revision 1133 on 26.03/edge with refresh held. A multi-node role-assignment integration has valid roles already applied and dataplane_only=False."
+    },
+    {
+      "evidence_id": "E2",
+      "source_section": "Steps to reproduce and Actual result",
+      "paraphrase": "After a temporary peer disruption, an update-status hook encountered a microovn status timeout and set Blocked with a missing-central-nodes message. After the peer recovered, a direct backend status command returned success with healthy central members and NB/SB databases. Subsequent update-status hooks ran but the unit remained Blocked. This prevented a recovery acceptance scenario from meeting its 1,800-second healthy-baseline deadline."
+    },
+    {
+      "evidence_id": "E3",
+      "source_section": "Evidence collected: hook and direct status results",
+      "paraphrase": "The report states that the initial backend command returned exit status 1 with context deadline exceeded. Later hooks repeatedly logged Roles already applied without another status query. A later direct command returned exit status 0 with OVN Northbound and Southbound OK."
+    },
+    {
+      "evidence_id": "E4",
+      "source_section": "Evidence collected: installed method behavior",
+      "paraphrase": "The installed update-status handler reportedly calls enforce_roles and then returns when the existing unit status is Blocked or Waiting. The already-applied-role path returns ProcessCallResult.OK without changing status. Thus the existing status can prevent fresh backend/exporter checks and the final Active status assignment."
+    },
+    {
+      "evidence_id": "E5",
+      "source_section": "Final evidence bullets and trigger limitation",
+      "paraphrase": "A reported in-memory reproduction executing installed method bodies with matching valid roles and an existing backend-related Blocked status retained Blocked and made zero backend health queries. The report explicitly limits this to method-level verification, not full deployed-charm integration. The timeout's underlying cause and a reliable infrastructure trigger are unknown. No manual status reset has been verified."
+    }
+  ]
+}

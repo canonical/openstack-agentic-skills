@@ -1,0 +1,12 @@
+cinder                               active       1  cinder-k8s                2026.1/beta    331  <IP_2>  no       
+cinder-mysql-router         8.0.45   active       1  mysql-router-k8s          8.0/stable     929  <IP_3>  no       
+cinder-volume-mysql-router  8.0.45   blocked      1  mysql-router-k8s          8.0/stable     929  <IP_4>   no       Missing relation: database
+glance                               active       1  glance-k8s                2026.1/beta    325  <IP_5>   no       
+glance-mysql-router         8.0.45   active       1  mysql-router-k8s          8.0/stable     929  <IP_6>  no       
+horizon                              active       1  horizon-k8s               2026.1/beta    329  <IP_7>  no       http://<IP_8>/openstack-horizon
+horizon-mysql-router        8.0.45   active       1  mysql-router-k8s          8.0/stable     929  <IP_9>   no       
+keystone                             active       1  keystone-k8s              2026.1/beta    459  <IP_10>   no       
+keystone-mysql-router       8.0.45   active       1  mysql-router-k8s          8.0/stable     929  <IP_11>  no       
+mysql                       8.0.45   active       1  mysql-k8s                 8.0/stable     459  <IP_12>  no       
+neutron                              blocked      1  neutron-k8s               2026.1/beta    376  <IP_13>  no       (container:neutron-server) healthcheck failed: online
+neutron-mysql-router        8.0.45   active       1  mysql-router-k8s          8.0/stable     929  <IP_14>   no       

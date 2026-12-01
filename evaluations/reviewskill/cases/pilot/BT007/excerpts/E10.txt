@@ -1,0 +1,9 @@
+cinder-mysql-router/0*         error        idle       <IP_2>         hook failed: "update-status"
+cinder-mysql-router/1          error        idle       <IP_3>         hook failed: "update-status"
+cinder-mysql-router/2          error        idle       <IP_4>          hook failed: "update-status"
+cinder-volume-mysql-router/0*  error        idle       <IP_5>          hook failed: "update-status"
+cinder-volume-mysql-router/1   error        idle       <IP_6>         hook failed: "update-status"
+cinder-volume-mysql-router/2   error        idle       <IP_7>         hook failed: "update-status"
+cinder/0*                      active       idle       <IP_8>         
+cinder/1                       active       idle       <IP_9>          
+cinder/2                       active       idle       <IP_10>          

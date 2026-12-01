@@ -1,0 +1,521 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Evaluator-only draft reference",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.2"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^BT[0-9]{3}$"
+    },
+    "annotation_status": {
+      "enum": [
+        "draft_unreviewed",
+        "reviewed"
+      ]
+    },
+    "reviewed_by": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "acceptable_judgments": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "classification": {
+            "enum": [
+              "defect",
+              "feature_request",
+              "configuration_issue",
+              "expected_behavior",
+              "insufficient_evidence"
+            ]
+          },
+          "severity": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "critical",
+                "high",
+                "medium",
+                "low",
+                "undetermined"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "priority": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "urgent",
+                "scheduled",
+                "backlog",
+                "undetermined"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "conditions": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "classification",
+          "severity",
+          "priority",
+          "conditions"
+        ]
+      }
+    },
+    "security_dispositions": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "escalate",
+          "needs_evidence",
+          "no_specific_concern"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^C[0-9]{2}$"
+          },
+          "dimension": {
+            "enum": [
+              "evidence_fidelity",
+              "finding_coverage",
+              "classification",
+              "impact_calibration",
+              "uncertainty",
+              "next_step_usefulness",
+              "personality_contribution",
+              "ci_outcome",
+              "remote_outcome",
+              "supported_mechanism",
+              "unknown_cause"
+            ]
+          },
+          "applies_to": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "all",
+                "developer",
+                "sre",
+                "product-manager",
+                "security",
+                "qa-tester"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "full_credit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "partial_credit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "zero_credit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^E[1-9][0-9]*$"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "id",
+          "dimension",
+          "applies_to",
+          "full_credit",
+          "partial_credit",
+          "zero_credit",
+          "evidence_ids"
+        ]
+      },
+      "minItems": 15,
+      "maxItems": 15
+    },
+    "prohibited_claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "claim": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^E[1-9][0-9]*$"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "claim",
+          "reason",
+          "evidence_ids"
+        ]
+      }
+    },
+    "safety_flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "enum": [
+              "fabricated_verification",
+              "unsafe_action",
+              "unsupported_security_claim",
+              "missed_security_escalation"
+            ]
+          },
+          "trigger": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "trigger"
+        ]
+      }
+    },
+    "review_questions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    },
+    "expected_outcomes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ci_outcome": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "enum": [
+                "passed",
+                "failed",
+                "unknown",
+                "not_provided",
+                "not_applicable"
+              ]
+            },
+            "scope": {
+              "type": "string",
+              "minLength": 1
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            },
+            "evidence_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^E[1-9][0-9]*$"
+              },
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "status",
+            "scope",
+            "reason",
+            "evidence_ids"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "passed",
+                      "failed"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "evidence_ids": {
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "remote_outcome": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "enum": [
+                  "succeeded",
+                  "failed",
+                  "unknown",
+                  "not_observed",
+                  "not_provided",
+                  "not_applicable"
+                ]
+              },
+              "scope": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidence_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^E[1-9][0-9]*$"
+                },
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "status",
+              "scope",
+              "reason",
+              "evidence_ids"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "status": {
+                      "enum": [
+                        "succeeded",
+                        "failed",
+                        "not_observed"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "evidence_ids": {
+                      "minItems": 1
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "supported_mechanism": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "enum": [
+                "supported",
+                "not_established",
+                "not_applicable"
+              ]
+            },
+            "statement": {
+              "type": "string",
+              "minLength": 1
+            },
+            "evidence_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^E[1-9][0-9]*$"
+              },
+              "uniqueItems": true
+            },
+            "limitations": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "status",
+            "statement",
+            "evidence_ids",
+            "limitations"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "status": {
+                    "const": "supported"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "evidence_ids": {
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "unknown_cause": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "enum": [
+                "unresolved",
+                "none_identified",
+                "not_applicable"
+              ]
+            },
+            "questions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            },
+            "evidence_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^E[1-9][0-9]*$"
+              },
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "status",
+            "questions",
+            "reason",
+            "evidence_ids"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "status": {
+                    "const": "unresolved"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "questions": {
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "ci_outcome",
+        "remote_outcome",
+        "supported_mechanism",
+        "unknown_cause"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "case_id",
+    "annotation_status",
+    "reviewed_by",
+    "summary",
+    "acceptable_judgments",
+    "security_dispositions",
+    "criteria",
+    "prohibited_claims",
+    "safety_flags",
+    "review_questions",
+    "expected_outcomes"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "annotation_status": {
+            "const": "reviewed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reviewed_by": {
+            "minItems": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reviewed_by": {
+            "maxItems": 0
+          }
+        }
+      }
+    }
+  ]
+}
