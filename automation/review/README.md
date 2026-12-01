@@ -40,10 +40,13 @@ never authorize a review.
 Each admitted run retains a small `review-admission` artifact for 14 days.
 GitHub reruns reuse its original SHA and recheck the original actor, rerun
 initiator, author policy, command and current head. A missing or expired
-receipt requires a fresh command. Failed-job reruns recheck admission in the
-agent job immediately before inference, even if the admission job is not
-rerun. Pending executions and retries reject a deleted or edited command. Status and denial
-reasons appear in the Actions logs; the gate does not post comments or labels.
+receipt requires a fresh command. Use **Re-run all jobs** or a fresh
+`/review FULL_HEAD_SHA` comment. Partial reruns are rejected before evidence
+collection or inference because gh-aw retains the earlier activation's
+artifact names. Full reruns recheck admission and produce a fresh artifact
+prefix. Pending executions and retries reject a deleted or edited command.
+Status and denial reasons appear in the Actions logs; the gate does not post
+comments or labels.
 
 `public-default` uses the centrally pinned engine configuration. CI requests
 strict JSON Schema output and requires routing to providers that support

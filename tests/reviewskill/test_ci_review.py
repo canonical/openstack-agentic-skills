@@ -43,6 +43,7 @@ class CIReviewTests(unittest.TestCase):
             with self.subTest(status=status, check_only=check_only, raises=raises), \
                     patch.object(sys, 'argv', arguments + (['--check-only'] if check_only else [])), \
                     patch.object(ci, 'execute', return_value=status), \
+                    patch.dict(os.environ, {'GITHUB_RUN_ATTEMPT': '1', 'REVIEW_PREPARATION_ATTEMPT': '1'}), \
                     patch('subprocess.run', side_effect=subprocess.CalledProcessError(1, 'safeoutputs')
                           if raises else None) as submit:
                 self.assertEqual(ci.main(), expected)
@@ -85,6 +86,7 @@ class CIReviewTests(unittest.TestCase):
             arguments = ['review', '--repository', 'example/repo', '--number', '1',
                          '--head', HEAD, '--report', str(report), '--gh-aw-completion']
             with patch.object(sys, 'argv', arguments), patch.object(ci, 'execute', return_value=0), \
+                    patch.dict(os.environ, {'GITHUB_RUN_ATTEMPT': '1', 'REVIEW_PREPARATION_ATTEMPT': '1'}), \
                     patch('subprocess.run', side_effect=subprocess.CalledProcessError(1, 'safeoutputs')):
                 self.assertEqual(ci.main(), 1)
             self.assertEqual(json.loads(report.read_text()), original)
@@ -165,6 +167,32 @@ runpy.run_path(ci_path, run_name='__main__')
                 ci.runner.review_pr(URL, Path(tmp)/'review', config=config,
                                     roles=['developer', 'sre'], structured_output=True)
             prepare.assert_not_called()
+
+    def test_partial_reruns_fail_before_review_and_explain_the_supported_retry(self):
+        for attempt, activation, allowed in (('1', '1', True), ('2', '2', True),
+                                              ('2', '1', False), ('2', '', False), ('invalid', '1', False)):
+            with self.subTest(attempt=attempt, activation=activation), tempfile.TemporaryDirectory() as tmp:
+                report = Path(tmp)/'report.json'
+                arguments = ['review', '--repository', 'example/repo', '--number', '1',
+                             '--head', HEAD, '--report', str(report), '--gh-aw-completion']
+                log = io.StringIO()
+                with patch.object(sys, 'argv', arguments), \
+                        patch.dict(os.environ, {'GITHUB_RUN_ATTEMPT': attempt,
+                                                'REVIEW_PREPARATION_ATTEMPT': activation}), \
+                        patch.object(ci, 'execute', return_value=0) as execute, \
+                        patch('subprocess.run') as submit, redirect_stderr(log):
+                    self.assertEqual(ci.main(), 0 if allowed else 1)
+                if allowed:
+                    execute.assert_called_once()
+                    submit.assert_called_once()
+                else:
+                    execute.assert_not_called()
+                    submit.assert_not_called()
+                    self.assertIn('Re-run all jobs', log.getvalue())
+                    self.assertIn('/review', log.getvalue())
+                    value = json.loads(report.read_text())
+                    self.assertFalse(value['complete'])
+                    self.assertEqual(value['failure']['code'], 'partial_rerun_not_supported')
 
     def test_input_boundary(self):
         self.assertEqual(ci.target('example/repo', '1', HEAD, 'public-default'), URL)

@@ -22,6 +22,17 @@ class ReportTooLarge(ValueError):
     pass
 
 
+class PartialRerunNotSupported(ValueError):
+    pass
+
+
+def require_current_preparation():
+    current = os.environ.get('GITHUB_RUN_ATTEMPT', '')
+    prepared = os.environ.get('REVIEW_PREPARATION_ATTEMPT', '')
+    if not re.fullmatch(r'[1-9][0-9]*', current) or current != prepared:
+        raise PartialRerunNotSupported('Preparation must run in the current workflow attempt')
+
+
 def target(repository, number, head, profile):
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
         raise ValueError('Expected an OWNER/REPO repository')
@@ -128,6 +139,10 @@ def main():
     status = None
     phase = 'review_execution'
     try:
+        if args.gh_aw_completion and not args.check_only:
+            phase = 'retry_validation'
+            require_current_preparation()
+        phase = 'review_execution'
         status = execute(args.repository, args.number, args.head, args.profile,
                          args.report, args.check_only)
         if status == 0 and args.gh_aw_completion and not args.check_only:
@@ -139,13 +154,19 @@ def main():
         # Provider responses and source-bearing exceptions must stay out of logs.
         print(f'Review failed during {phase} ({type(error).__name__}); no successful review claimed.',
               file=sys.stderr)
+        if isinstance(error, PartialRerunNotSupported):
+            print('Choose Re-run all jobs or post a fresh /review <full head SHA> command; '
+                  'partial reruns are rejected before inference.', file=sys.stderr)
         if status is None and not args.check_only:
             try:
                 target(args.repository, args.number, args.head, args.profile)
+                code = 'review_cancelled' if runner.STOP.is_set() else 'review_execution_failed'
+                if isinstance(error, PartialRerunNotSupported):
+                    code = 'partial_rerun_not_supported'
                 failure = {'repository': args.repository, 'pr': int(args.number),
                            'head_sha': args.head, 'profile': args.profile,
                            'complete': False, 'roles': [],
-                           'failure': {'code': 'review_cancelled' if runner.STOP.is_set() else 'review_execution_failed',
+                           'failure': {'code': code,
                                        'exception_type': type(error).__name__}}
                 http_status = getattr(error, 'code', None)
                 if type(http_status) is int and 100 <= http_status <= 599:
