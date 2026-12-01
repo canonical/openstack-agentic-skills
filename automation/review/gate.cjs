@@ -23,6 +23,17 @@ function publicRepository(repo) {
   return repo && repo.private === false && (repo.visibility == null || repo.visibility === 'public');
 }
 
+async function hasReviewPermission(api, repository, login) {
+  if (typeof login !== 'string' || (!HUMAN_LOGIN.test(login) && !LOGIN.test(login))) return false;
+  try {
+    const data = await api(`/repos/${repository}/collaborators/${encodeURIComponent(login)}/permission`);
+    return ROLES.has(data.permission);
+  } catch (error) {
+    if (error.status !== 404) throw error;
+    return false;
+  }
+}
+
 function origin(context, inputs) {
   const event = context.payload;
   if (context.eventName === 'pull_request_target' && PR_ACTIONS.has(event.action)) {
@@ -68,16 +79,7 @@ async function admit({api, context, inputs = {}, receipt = null, phase = 'prepar
   }
   const permissions = new Map();
   const maintainer = async login => {
-    if (typeof login !== 'string' || (!HUMAN_LOGIN.test(login) && !LOGIN.test(login))) return false;
-    if (!permissions.has(login)) {
-      try {
-        const data = await api(`/repos/${repository}/collaborators/${encodeURIComponent(login)}/permission`);
-        permissions.set(login, ROLES.has(data.permission));
-      } catch (error) {
-        if (error.status !== 404) throw error;
-        permissions.set(login, false);
-      }
-    }
+    if (!permissions.has(login)) permissions.set(login, await hasReviewPermission(api, repository, login));
     return permissions.get(login);
   };
   if (!await maintainer(context.actor) || !await maintainer(context.triggeringActor)) {
@@ -147,4 +149,4 @@ async function main({api, context, inputs, core, phase, receiptPath}) {
   return result;
 }
 
-module.exports = {admit, command, main};
+module.exports = {admit, command, main, publicRepository, hasReviewPermission};
