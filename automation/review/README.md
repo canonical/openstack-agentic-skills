@@ -32,6 +32,11 @@ the entire comment; edits and additional instructions are rejected. Only
 `created` comments trigger admission. A different head requires a fresh command.
 Manual dispatch is also maintainer-only and requires an explicit head SHA.
 
+External contributor PRs receive a comment with the exact approval and
+review commands for their current commit. Each new push receives a fresh
+notice; duplicate events for the same commit do not repeat it. Notices
+never authorize a review.
+
 Each admitted run retains a small `review-admission` artifact for 14 days.
 GitHub reruns reuse its original SHA and recheck the original actor, rerun
 initiator, author policy, command and current head. A missing or expired
@@ -60,8 +65,12 @@ also retains standard diagnostic artifacts, including the `agent` bundle,
 according to repository retention settings. Raw review packets,
 bare Git repositories, model responses and OpenCode databases live in
 owner-only temporary directories and are deleted after the attempt.
-Nothing is posted to issues or PRs. GitHub outputs are disabled or staged;
-all generated jobs have read-only GitHub permissions.
+Successful runs submit a terminal `noop` through gh-aw safeoutputs; the
+review findings remain in the report artifact. Submission failure fails
+the agent job. Review findings are not posted to issues or PRs.
+Model-generated GitHub outputs are disabled or staged. Only the
+deterministic approval-notice job has PR comment permission. The admission,
+inference and report-processing jobs have read-only GitHub permissions.
 
 The custom engine passes the one named OpenRouter key to OpenCode inside
 the AWF sandbox. It uses direct OpenRouter access through the domain
@@ -81,7 +90,9 @@ node --test tests/reviewskill/*.test.*
 ```
 
 Edit the Markdown sources and regenerate `review.lock.yml`; do not edit
-the lock directly. The tooling checkout is pinned to the adapter commit,
+the lock directly. The tooling is checked out under `.review-tooling` to
+keep the central repository separate from the caller's Git identity.
+The tooling checkout is pinned to the adapter commit,
 independently of the consumer workflow pin. When changing the adapter, admission gate or
 engine, commit that change first, update the checkout SHA in `review.md`,
 and recompile. Publish both commits together so the pinned runtime exists.

@@ -27,7 +27,7 @@ on:
       uses: actions/checkout@v7.0.1
       with:
         repository: canonical/openstack-agentic-skills
-        ref: 996ac3c90275157d138c8e16d37f0ab1992f7f51
+        ref: b527e39c2c22d442ce0d7a924c6f2b54cdb8bb3e
         path: .review-admission
         persist-credentials: false
     - name: Restore the original approved revision on rerun
@@ -68,6 +68,40 @@ permissions:
   pull-requests: read
 if: needs.pre_activation.outputs.review_allowed == 'true'
 jobs:
+  approval_notice:
+    outputs:
+      output: ''
+    needs: pre_activation
+    if: always() && needs.pre_activation.result == 'success'
+    runs-on: ubuntu-slim
+    concurrency:
+      group: review-approval-notice-${{ github.repository }}-${{ github.event.pull_request.number || github.event.issue.number || github.run_id }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out trusted notification code
+        if: github.event_name == 'pull_request_target'
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: canonical/openstack-agentic-skills
+          ref: b527e39c2c22d442ce0d7a924c6f2b54cdb8bb3e
+          path: .review-notice
+          persist-credentials: false
+      - name: Explain maintainer approval for contributor PRs
+        if: github.event_name == 'pull_request_target'
+        uses: actions/github-script@v9.0.0
+        with:
+          script: |
+            const {notify} = require(process.env.GITHUB_WORKSPACE + '/.review-notice/automation/review/approval_notice.cjs');
+            await notify({
+              api: async route => (await github.request('GET ' + route)).data,
+              context: {repo: context.repo, eventName: context.eventName, payload: context.payload},
+              post: body => github.rest.issues.createComment({
+                ...context.repo, issue_number: context.payload.number, body
+              })
+            });
   pre-activation:
     outputs:
       review_allowed: ${{ steps.review_request.outputs.allowed }}
@@ -104,7 +138,8 @@ steps:
     uses: actions/checkout@v7.0.1
     with:
       repository: canonical/openstack-agentic-skills
-      ref: 996ac3c90275157d138c8e16d37f0ab1992f7f51
+      ref: b527e39c2c22d442ce0d7a924c6f2b54cdb8bb3e
+      path: .review-tooling
       persist-credentials: false
   - name: Prepare Python runtime
     uses: astral-sh/setup-uv@v10.3.3
@@ -115,7 +150,7 @@ steps:
     env:
       UV_PYTHON_INSTALL_DIR: /tmp/gh-aw/python
       UV_PROJECT_ENVIRONMENT: /tmp/gh-aw/review-venv
-    run: uv sync --project reviewskill/engine --frozen --python 3.12 --python-preference only-managed
+    run: uv sync --project .review-tooling/reviewskill/engine --frozen --python 3.12 --python-preference only-managed
 pre-agent-steps:
   - name: Restore the pinned admission receipt
     uses: actions/download-artifact@v8.0.2
@@ -131,7 +166,7 @@ pre-agent-steps:
       RECEIPT_PATH: ${{ runner.temp }}/review-admission/request.json
     with:
       script: |
-        const gate = require(process.env.GITHUB_WORKSPACE + '/automation/review/gate.cjs');
+        const gate = require(process.env.GITHUB_WORKSPACE + '/.review-tooling/automation/review/gate.cjs');
         await gate.main({
           api: async route => (await github.request('GET ' + route)).data,
           context: {repo: context.repo, eventName: context.eventName,

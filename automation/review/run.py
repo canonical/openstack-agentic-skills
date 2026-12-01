@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -103,6 +104,8 @@ def main():
     parser.add_argument('--profile', default=os.environ.get('REVIEW_PROFILE', 'public-default'))
     parser.add_argument('--report', type=Path, default=Path('/tmp/gh-aw/agent/review-report.json'))
     parser.add_argument('--check-only', action='store_true')
+    parser.add_argument('--gh-aw-completion', action='store_true',
+                        help='Submit the report-only terminal signal through gh-aw safeoutputs')
     parser.add_argument('workflow_prompt', nargs='?', help=argparse.SUPPRESS)
     args = parser.parse_args()
     if not all((args.repository, args.number, args.head)):
@@ -110,6 +113,10 @@ def main():
     try:
         status = execute(args.repository, args.number, args.head, args.profile,
                          args.report, args.check_only)
+        if status == 0 and args.gh_aw_completion and not args.check_only:
+            subprocess.run(
+                ['safeoutputs', 'noop', json.dumps({'message': 'Review report written; findings are in the report artifact.'})],
+                check=True, capture_output=True)
     except Exception as error:
         # Provider responses and source-bearing exceptions must stay out of logs.
         print(f'Review refused or failed ({type(error).__name__}); no successful review claimed.',

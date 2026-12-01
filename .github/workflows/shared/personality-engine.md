@@ -25,7 +25,7 @@ engine:
       - /tmp/gh-aw/agent/review-report.json
     execution:
       command-name: /tmp/gh-aw/review-venv/bin/python
-      args: [automation/review/run.py]
+      args: [.review-tooling/automation/review/run.py, --gh-aw-completion]
       step-name: Run personality review
       env:
         REVIEW_REPOSITORY: ${{ github.repository }}

@@ -17,7 +17,7 @@ on:
 permissions:
   actions: read
   contents: read
-  pull-requests: read
+  pull-requests: write
 jobs:
   review:
     uses: canonical/openstack-agentic-skills/.github/workflows/review.lock.yml@CENTRAL_WORKFLOW_SHA

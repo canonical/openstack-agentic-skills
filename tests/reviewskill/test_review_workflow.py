@@ -8,9 +8,27 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ReviewWorkflowTests(unittest.TestCase):
-    def test_compiled_workflow_has_no_github_write_permissions(self):
+    def test_github_write_permissions_are_confined_to_the_approval_notice(self):
         lock = (ROOT / '.github/workflows/review.lock.yml').read_text()
-        self.assertNotRegex(lock, r'(?m)^\s+(?:contents|issues|pull-requests|actions|id-token): write')
+        jobs = dict(re.findall(r'(?ms)^  ([a-z_]+):\n(.*?)(?=^  [a-z_]+:\n|\Z)',
+                               lock[lock.index('jobs:\n') + len('jobs:\n'):]))
+        self.assertIn('approval_notice', jobs)
+        for name, job in jobs.items():
+            if name == 'approval_notice':
+                self.assertIn('pull-requests: write', job)
+                self.assertIn('needs: pre_activation', job)
+                self.assertNotIn('needs: activation', job)
+                self.assertIn("if: always() && needs.pre_activation.result == 'success'", job)
+                self.assertNotIn('OPENROUTER_API_KEY', job)
+                self.assertIn('cancel-in-progress: false', job)
+                self.assertIn('repository: canonical/openstack-agentic-skills', job)
+                self.assertIn('path: .review-notice', job)
+                self.assertIn('persist-credentials: false', job)
+                self.assertEqual(job.count("if: github.event_name == 'pull_request_target'"), 2)
+            else:
+                self.assertNotRegex(job, r'(?m)^\s+(?:contents|issues|pull-requests|actions|id-token): write', name)
+        self.assertEqual(len(re.findall(r'(?m)^\s+pull-requests: write', lock)), 1)
+        self.assertNotRegex(lock, r'(?m)^\s+(?:contents|issues|actions|id-token): write')
         manifest = json.loads(next(line.split(': ', 1)[1] for line in lock.splitlines()
                                    if line.startswith('# gh-aw-manifest: ')))
         for action in manifest['actions']:
@@ -65,6 +83,12 @@ class ReviewWorkflowTests(unittest.TestCase):
         self.assertIn('repository: canonical/openstack-agentic-skills', source)
         self.assertRegex(source, r'(?m)^      ref: [0-9a-f]{40}$')
         self.assertIn('persist-credentials: false', source)
+        pins = re.findall(r'(?m)^\s+ref: ([0-9a-f]{40})$', source)
+        self.assertEqual(len(pins), 3)
+        self.assertEqual(len(set(pins)), 1, 'Admission, notice and inference use the same trusted runtime')
+        self.assertIn('path: .review-tooling', source)
+        self.assertIn('uv sync --project .review-tooling/reviewskill/engine', source)
+        self.assertIn("GITHUB_WORKSPACE + '/.review-tooling/automation/review/gate.cjs'", source)
         engine = (ROOT / '.github/workflows/shared/personality-engine.md').read_text()
         self.assertIn('REVIEW_REPOSITORY: ${{ github.repository }}', engine)
         for name, output in [('NUMBER', 'number'), ('HEAD', 'head')]:
@@ -72,7 +96,7 @@ class ReviewWorkflowTests(unittest.TestCase):
         self.assertIn('REVIEW_PROFILE: ${{ inputs.profile }}', engine)
         lock = (ROOT / '.github/workflows/review.lock.yml').read_text()
         self.assertNotIn('--exclude-env OPENROUTER_API_KEY', lock)
-        self.assertIn('/tmp/gh-aw/review-venv/bin/python automation/review/run.py', lock)
+        self.assertIn('/tmp/gh-aw/review-venv/bin/python .review-tooling/automation/review/run.py --gh-aw-completion', lock)
         self.assertNotIn('refs/pull/', lock)
         self.assertNotIn('secrets: inherit', (ROOT / 'automation/review/caller.yml').read_text())
 
