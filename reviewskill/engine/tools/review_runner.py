@@ -457,8 +457,12 @@ def review_pr(url, out, config=None, context=(), roles=ROLES, timeout=900,
     if public_only and scope != 'public':
         raise ValueError('The coordinator wrapper supports public PRs only; use the direct '
                          'review-pr CLI with an approved route for private PRs')
+    schema = read(ROOT / 'runtime/schemas/pr-assessment.schema.json') if structured_output else None
     for role in roles:
-        require_approved_route(model_settings(config['roles'][role], config), scope)
+        settings = model_settings(config['roles'][role], config)
+        require_approved_route(settings, scope)
+        if structured_output:
+            runtime_config(settings, schema=schema)
     out = Path(out).resolve()
     private_directory(out, exist_ok=False)
     packet = prepare(url, out / "snapshot", context, config["max_packet_bytes"], info=info)
@@ -469,6 +473,7 @@ def review_pr(url, out, config=None, context=(), roles=ROLES, timeout=900,
                             out / role, config, "current", timeout, isolated=isolated,
                             structured_output=structured_output) for role in roles]
         results = [job.result() for job in jobs]
+    check_stop()
     head_status = {'snapshot': packet['head_sha'], 'unchanged': None,
                    'comparison': pinned_comparison, 'comparison_unchanged': None}
     try:

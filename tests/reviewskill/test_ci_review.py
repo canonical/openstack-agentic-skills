@@ -9,6 +9,9 @@ from pathlib import Path
 import sys
 import subprocess
 import tempfile
+import signal
+import time
+from urllib.error import HTTPError
 import unittest
 from unittest.mock import patch
 
@@ -49,6 +52,119 @@ class CIReviewTests(unittest.TestCase):
                         check=True, capture_output=True)
                 else:
                     submit.assert_not_called()
+
+    def test_execution_failure_retains_a_safe_failure_report(self):
+        for error, detail in ((OSError('DO_NOT_EXPORT_SOURCE_OR_KEY'),
+                               {'code': 'review_execution_failed', 'exception_type': 'OSError'}),
+                              (ci.ReportTooLarge('DO_NOT_EXPORT_SOURCE_OR_KEY'),
+                               {'code': 'review_execution_failed', 'exception_type': 'ReportTooLarge'}),
+                              (HTTPError('https://private.invalid/', 403, 'DO_NOT_EXPORT_SOURCE_OR_KEY', None, None),
+                               {'code': 'review_execution_failed', 'exception_type': 'HTTPError', 'http_status': 403})):
+            with self.subTest(error=type(error).__name__), tempfile.TemporaryDirectory() as tmp:
+                report = Path(tmp)/'report.json'
+                arguments = ['review', '--repository', 'example/repo', '--number', '1',
+                             '--head', HEAD, '--report', str(report)]
+                log = io.StringIO()
+                with patch.object(sys, 'argv', arguments), \
+                        patch.object(ci, 'execute', side_effect=error), redirect_stderr(log):
+                    self.assertEqual(ci.main(), 1)
+                value = json.loads(report.read_text())
+                self.assertFalse(value['complete'])
+                self.assertEqual(value['roles'], [])
+                self.assertEqual(value['failure'], detail)
+                self.assertEqual(value['head_sha'], HEAD)
+                self.assertEqual(report.stat().st_mode & 0o777, 0o600)
+                self.assertNotIn('DO_NOT_EXPORT_SOURCE_OR_KEY', report.read_text() + log.getvalue())
+                self.assertNotIn('private.invalid', report.read_text() + log.getvalue())
+
+    def test_completion_submission_failure_preserves_the_assessment_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp)/'report.json'
+            original = {'complete': True, 'roles': [{'personality': 'developer', 'status': 'valid'}]}
+            report.write_text(json.dumps(original))
+            arguments = ['review', '--repository', 'example/repo', '--number', '1',
+                         '--head', HEAD, '--report', str(report), '--gh-aw-completion']
+            with patch.object(sys, 'argv', arguments), patch.object(ci, 'execute', return_value=0), \
+                    patch('subprocess.run', side_effect=subprocess.CalledProcessError(1, 'safeoutputs')):
+                self.assertEqual(ci.main(), 1)
+            self.assertEqual(json.loads(report.read_text()), original)
+
+    def test_cli_cancellation_reaps_the_packet_command_and_removes_evidence(self):
+        bootstrap = """import json, os, runpy, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import review_runner
+info_data = json.loads(sys.argv[4])
+review_runner.metadata = lambda url: info_data
+def review(url, out, **kwargs):
+    out.mkdir(parents=True)
+    child = 'import os,sys,time; from pathlib import Path; Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(60)'
+    review_runner.command([sys.executable, '-c', child, pid_file], out,
+                          os.environ.copy(), out/'stdout', out/'stderr', 30)
+    raise ValueError('Review cancelled')
+review_runner.review_pr = review
+pid_file, report = sys.argv[2:4]
+ci_path = sys.argv[5]
+sys.argv = ['review', '--repository', 'example/repo', '--number', '1',
+            '--head', 'a'*40, '--report', report]
+runpy.run_path(ci_path, run_name='__main__')
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); pid_file = root/'pid'; report = root/'report.json'
+            env = {**os.environ, 'TMPDIR': tmp, 'OPENROUTER_API_KEY': 'synthetic-key'}
+            process = subprocess.Popen([sys.executable, '-c', bootstrap,
+                str(ROOT/'reviewskill/engine/tools'), str(pid_file), str(report),
+                json.dumps(info()), str(ROOT/'automation/review/run.py')],
+                env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            child_pid = None
+            try:
+                deadline = time.monotonic() + 10
+                while not pid_file.exists() and process.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertTrue(pid_file.exists(), 'Packet command did not start')
+                child_pid = int(pid_file.read_text())
+                process.send_signal(signal.SIGTERM)
+                process.wait(timeout=5)
+                self.assertEqual(process.returncode, 1)
+                with self.assertRaises(ProcessLookupError): os.kill(child_pid, 0)
+                self.assertFalse(list(root.glob('public-review-*')))
+                self.assertEqual(json.loads(report.read_text())['failure']['code'], 'review_cancelled')
+            finally:
+                if process.poll() is None: process.kill()
+                process.communicate(timeout=5)
+                if child_pid:
+                    try: os.killpg(child_pid, signal.SIGKILL)
+                    except ProcessLookupError: pass
+
+    def test_cancelled_review_skips_the_final_network_recheck(self):
+        def assess(task, packet, role, model, out, *args, **kwargs):
+            ci.runner.request_stop()
+            return {'personality': role, 'model': model, 'status': 'failed'}
+        ci.runner.STOP.clear()
+        try:
+            with tempfile.TemporaryDirectory() as tmp, \
+                    patch.object(ci.runner, 'metadata', return_value=info()) as metadata, \
+                    patch.object(ci.runner, 'prepare', return_value={
+                        'head_sha': HEAD, 'merge_base_sha': 'c'*40}), \
+                    patch.object(ci.runner, 'comparison', return_value=COMPARISON), \
+                    patch.object(ci.runner, 'assess', side_effect=assess), \
+                    patch.object(ci.runner, 'render_comment', return_value='Fixture report'):
+                with self.assertRaisesRegex(ValueError, 'cancelled'):
+                    ci.runner.review_pr(URL, Path(tmp)/'review', roles=['developer'], isolated=True)
+                metadata.assert_called_once_with(URL)
+        finally:
+            ci.runner.STOP.clear()
+
+    def test_incompatible_structured_provider_fails_before_evidence_collection(self):
+        config = ci.runner.configuration()
+        config['models']['glm-5.3-flash']['id'] = 'anthropic/fixture-model'
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(ci.runner, 'metadata', return_value=info()), \
+                patch.object(ci.runner, 'prepare', side_effect=AssertionError('Evidence collected')) as prepare:
+            with self.assertRaisesRegex(ValueError, 'require OpenRouter'):
+                ci.runner.review_pr(URL, Path(tmp)/'review', config=config,
+                                    roles=['developer', 'sre'], structured_output=True)
+            prepare.assert_not_called()
 
     def test_input_boundary(self):
         self.assertEqual(ci.target('example/repo', '1', HEAD, 'public-default'), URL)
@@ -190,7 +306,7 @@ class CIReviewTests(unittest.TestCase):
                     patch.object(ci.runner, 'review_pr', return_value=(results, {'unchanged': True, 'comparison_unchanged': True,
                                                                             'comparison': COMPARISON})), \
                     patch.dict(os.environ, {'OPENROUTER_API_KEY': 'synthetic-key'}):
-                with self.assertRaisesRegex(ValueError, '128 KiB'):
+                with self.assertRaisesRegex(ci.ReportTooLarge, '128 KiB'):
                     ci.execute('example/repo', '1', HEAD, 'public-default', root / 'report.json')
             self.assertFalse((root / 'report.json').exists())
 

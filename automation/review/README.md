@@ -63,7 +63,10 @@ The authoritative report is `review-report.json` in the artifact named
 `review-report-RUN_ID-RUN_ATTEMPT`, capped at 128 KiB. Publication must
 succeed for the job to pass. Failed roles include a failure code and
 exception class in the report and logs; raw exception messages and model
-responses remain in temporary evidence. Attempt-specific names preserve partial
+responses remain in temporary evidence. Failures before role results are
+assembled retain a small failure report, including an HTTP status when
+available. Inference cancellation stops child commands and removes
+unpublished temporary evidence. Attempt-specific names preserve partial
 reports and let retried agent jobs publish their new result. The compiler
 also retains standard diagnostic artifacts, including the `agent` bundle,
 according to repository retention settings. Raw review packets,

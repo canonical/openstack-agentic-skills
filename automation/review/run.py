@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import sys
 import subprocess
+import signal
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,6 +16,10 @@ from artifacts import private_directory, write_private
 from routing_policy import visibility
 
 MAX_REPORT_BYTES = 128 * 1024
+
+
+class ReportTooLarge(ValueError):
+    pass
 
 
 def target(repository, number, head, profile):
@@ -93,7 +98,7 @@ def execute(repository, number, head, profile, report, check_only=False):
                      'PR code and tests were not executed. Findings require human review.'}
             content = json.dumps(value, indent=2, ensure_ascii=False) + '\n'
             if len(content.encode()) > MAX_REPORT_BYTES:
-                raise ValueError('Report exceeds 128 KiB; refusing artifact publication')
+                raise ReportTooLarge('Report exceeds 128 KiB; refusing artifact publication')
             private_directory(report.parent, exist_ok=True)
             write_private(report, content)
             for role in roles:
@@ -120,17 +125,38 @@ def main():
     args = parser.parse_args()
     if not all((args.repository, args.number, args.head)):
         parser.error('Repository, PR number and expected head SHA are required')
+    status = None
+    phase = 'review_execution'
     try:
         status = execute(args.repository, args.number, args.head, args.profile,
                          args.report, args.check_only)
         if status == 0 and args.gh_aw_completion and not args.check_only:
+            phase = 'completion_submission'
             subprocess.run(
                 ['safeoutputs', 'noop', json.dumps({'message': 'Review report written; findings are in the report artifact.'})],
                 check=True, capture_output=True)
     except Exception as error:
         # Provider responses and source-bearing exceptions must stay out of logs.
-        print(f'Review refused or failed ({type(error).__name__}); no successful review claimed.',
+        print(f'Review failed during {phase} ({type(error).__name__}); no successful review claimed.',
               file=sys.stderr)
+        if status is None and not args.check_only:
+            try:
+                target(args.repository, args.number, args.head, args.profile)
+                failure = {'repository': args.repository, 'pr': int(args.number),
+                           'head_sha': args.head, 'profile': args.profile,
+                           'complete': False, 'roles': [],
+                           'failure': {'code': 'review_cancelled' if runner.STOP.is_set() else 'review_execution_failed',
+                                       'exception_type': type(error).__name__}}
+                http_status = getattr(error, 'code', None)
+                if type(http_status) is int and 100 <= http_status <= 599:
+                    failure['failure']['http_status'] = http_status
+                content = json.dumps(failure, indent=2) + '\n'
+                if len(content.encode()) > MAX_REPORT_BYTES:
+                    raise ValueError('Failure report exceeds the report limit')
+                private_directory(args.report.parent, exist_ok=True)
+                write_private(args.report, content)
+            except Exception as report_error:
+                print(f'Failure report unavailable ({type(report_error).__name__}).', file=sys.stderr)
         return 1
     if args.check_only:
         print('Public PR preflight passed.')
@@ -141,4 +167,6 @@ def main():
 
 
 if __name__ == '__main__':
+    signal.signal(signal.SIGTERM, runner.request_stop)
+    signal.signal(signal.SIGINT, runner.request_stop)
     sys.exit(main())
