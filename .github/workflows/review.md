@@ -72,6 +72,7 @@ jobs:
     outputs:
       review_allowed: ${{ steps.review_request.outputs.allowed }}
 checkout: false
+inlined-imports: true
 strict: true
 timeout-minutes: 40
 imports: [shared/personality-engine.md]

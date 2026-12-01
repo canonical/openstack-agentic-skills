@@ -4,6 +4,8 @@ The central [workflow](../../.github/workflows/review.md) calls the existing
 five-role OpenCode engine through [run.py](run.py). Consumer repositories
 need only a reusable-workflow caller and an `OPENROUTER_API_KEY` secret.
 Models inspect a pinned source packet; they cannot run tools or PR code.
+The compiled workflow embeds its prompt sources, so consumers do not need
+the central workflow Markdown files.
 
 Copy [caller.yml](caller.yml) into a consumer's `.github/workflows/` and
 replace `CENTRAL_WORKFLOW_SHA` with the full published central commit SHA.

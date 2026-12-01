@@ -50,6 +50,15 @@ class ReviewWorkflowTests(unittest.TestCase):
         self.assertLess(lock.index('id: redact_secrets'), lock.index('id: publish_review_report'))
         self.assertLess(lock.index('id: validate_recovery_envelopes'), lock.index('id: publish_review_report'))
 
+    def test_prompt_sources_are_embedded_for_cross_repository_callers(self):
+        lock = (ROOT / '.github/workflows/review.lock.yml').read_text()
+        line = re.search(r'(?m)^          GH_AW_PROMPT_CONFIG: (.+)$', lock)
+        self.assertIsNotNone(line)
+        config = json.loads(json.loads(line[1]))
+        self.assertFalse(any('author_file' in item for item in config['items']),
+                         'Caller repositories do not contain the central workflow Markdown')
+        self.assertIn('Run the trusted personality review adapter', lock)
+
     def test_runtime_is_central_pinned_and_inputs_are_environment_values(self):
         source = (ROOT / '.github/workflows/review.md').read_text()
         self.assertIn('checkout: false', source)
