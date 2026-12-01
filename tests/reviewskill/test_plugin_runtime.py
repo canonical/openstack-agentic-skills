@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import threading
 import time
@@ -95,6 +96,26 @@ class PluginRuntimeTests(unittest.TestCase):
         self.assertEqual(len(logs), 1)
         self.assertFalse(logs[0].exists())
         process.wait.assert_called_once()
+
+    def test_packet_commands_do_not_wait_for_inherited_stdin(self):
+        script = """import os, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import review_runner
+root = Path(sys.argv[2])
+print(review_runner.command(
+    [sys.executable, '-c', 'import sys; print(repr(sys.stdin.read()))'],
+    root, os.environ.copy(), root/'out', root/'err', 1))
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            # Keep the parent's input pipe open: the packet CLI must see EOF.
+            with subprocess.Popen([sys.executable, '-c', script, str(ROOT/'tools'), tmp],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, text=True) as process:
+                process.wait(timeout=10)
+                self.assertEqual(process.returncode, 0, process.stderr.read())
+                self.assertEqual(process.stdout.read().strip(), '0')
+            self.assertEqual((Path(tmp)/'out').read_text(), "''\n")
 
     def test_cancellation_terminates_running_cli_process_group(self):
         lifecycle.STOP.clear()

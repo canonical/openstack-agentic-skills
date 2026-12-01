@@ -128,7 +128,8 @@ def payload(task, packet, personality, variant="current"):
 def command(args, cwd, env, stdout, stderr, timeout):
     """Bound the real CLI process group, including its private server."""
     with private_open(stdout) as out, private_open(stderr) as err:
-        process = subprocess.Popen(args, cwd=cwd, env=env, stdout=out, stderr=err,
+        process = subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                                   stdout=out, stderr=err,
                                    start_new_session=True, umask=0o077)
         deadline = time.monotonic() + timeout
         while not STOP.is_set() and time.monotonic() < deadline:
