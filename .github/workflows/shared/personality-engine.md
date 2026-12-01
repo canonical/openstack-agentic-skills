@@ -32,6 +32,7 @@ engine:
         REVIEW_NUMBER: ${{ steps.review_authorization.outputs.number }}
         REVIEW_HEAD: ${{ steps.review_authorization.outputs.head }}
         REVIEW_PROFILE: ${{ inputs.profile }}
+        REVIEW_PREPARATION_ATTEMPT: ${{ needs.pre_activation.outputs.review_preparation_attempt }}
 ---
 
 The trusted runner gathers a pinned public PR packet and invokes five

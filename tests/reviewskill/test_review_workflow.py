@@ -13,6 +13,7 @@ class ReviewWorkflowTests(unittest.TestCase):
         jobs = dict(re.findall(r'(?ms)^  ([a-z_]+):\n(.*?)(?=^  [a-z_]+:\n|\Z)',
                                lock[lock.index('jobs:\n') + len('jobs:\n'):]))
         self.assertIn('approval_notice', jobs)
+        self.assertIn('    needs:\n      - activation\n      - pre_activation', jobs['agent'])
         for name, job in jobs.items():
             if name == 'approval_notice':
                 self.assertIn('pull-requests: write', job)
@@ -108,6 +109,10 @@ class ReviewWorkflowTests(unittest.TestCase):
         for name, output in [('NUMBER', 'number'), ('HEAD', 'head')]:
             self.assertIn(f'REVIEW_{name}: ${{{{ steps.review_authorization.outputs.{output} }}}}', engine)
         self.assertIn('REVIEW_PROFILE: ${{ inputs.profile }}', engine)
+        self.assertIn('REVIEW_PREPARATION_ATTEMPT: ${{ needs.pre_activation.outputs.review_preparation_attempt }}', engine)
+        attempt = re.search(r'(?m)^      review_preparation_attempt: [\"\']?\$\{\{ github.run_attempt \}\}',
+                            (ROOT / '.github/workflows/review.lock.yml').read_text())
+        self.assertIsNotNone(attempt)
         lock = (ROOT / '.github/workflows/review.lock.yml').read_text()
         self.assertNotIn('--exclude-env OPENROUTER_API_KEY', lock)
         self.assertIn('/tmp/gh-aw/review-venv/bin/python .review-tooling/automation/review/run.py --gh-aw-completion', lock)

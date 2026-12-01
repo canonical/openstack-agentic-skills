@@ -27,7 +27,7 @@ on:
       uses: actions/checkout@v7.0.1
       with:
         repository: canonical/openstack-agentic-skills
-        ref: a37cabbb2c086733858a955466f5a33fa84a5ca3
+        ref: c30f385d4a1954ebf8f29f07e7cf4766ff29f786
         path: .review-admission
         persist-credentials: false
     - name: Restore the original approved revision on rerun
@@ -68,6 +68,8 @@ permissions:
   pull-requests: read
 if: needs.pre_activation.outputs.review_allowed == 'true'
 jobs:
+  agent:
+    needs: [activation, pre_activation]
   approval_notice:
     outputs:
       output: ''
@@ -86,7 +88,7 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           repository: canonical/openstack-agentic-skills
-          ref: a37cabbb2c086733858a955466f5a33fa84a5ca3
+          ref: c30f385d4a1954ebf8f29f07e7cf4766ff29f786
           path: .review-notice
           persist-credentials: false
       - name: Explain maintainer approval for contributor PRs
@@ -104,6 +106,7 @@ jobs:
             });
   pre-activation:
     outputs:
+      review_preparation_attempt: ${{ github.run_attempt }}
       review_allowed: ${{ steps.review_request.outputs.allowed }}
 checkout: false
 inlined-imports: true
@@ -139,7 +142,7 @@ steps:
     uses: actions/checkout@v7.0.1
     with:
       repository: canonical/openstack-agentic-skills
-      ref: a37cabbb2c086733858a955466f5a33fa84a5ca3
+      ref: c30f385d4a1954ebf8f29f07e7cf4766ff29f786
       path: .review-tooling
       persist-credentials: false
   - name: Prepare Python runtime

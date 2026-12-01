@@ -51,8 +51,8 @@ comments or labels.
 `public-default` uses the centrally pinned engine configuration. CI requests
 strict JSON Schema output and requires routing to providers that support
 the requested parameters. Local schema, source-reference and completion
-checks still apply to every response. Public fork PRs are supported when both repositories have affirmative public
-metadata. Private, internal, missing-head and unknown-visibility PRs are
+checks still apply to every response. Public fork PRs are supported when
+both repositories have affirmative public metadata. Private, internal, missing-head and unknown-visibility PRs are
 rejected before source collection. The runner checks the requested head
 before collection and detects a head moving during collection. Reports
 identify the head, base and merge-base SHAs, target branch and repository.
@@ -65,12 +65,13 @@ Findings still require human review.
 The authoritative report is `review-report.json` in the artifact named
 `review-report-RUN_ID-RUN_ATTEMPT`, capped at 128 KiB. Publication must
 succeed for the job to pass. Failed roles include a failure code and
-exception class in the report and logs; raw exception messages and model
-responses remain in temporary evidence. Failures before role results are
+exception class in the report and logs, with numeric HTTP status codes
+for provider errors. Raw exception messages and model responses remain in
+temporary evidence. Failures before role results are
 assembled retain a small failure report, including an HTTP status when
 available. Inference cancellation stops child commands and removes
-unpublished temporary evidence. Attempt-specific names preserve partial
-reports and let retried agent jobs publish their new result. The compiler
+unpublished temporary evidence. Attempt-specific names preserve reports
+from earlier attempts without blocking publication on full reruns. The compiler
 also retains standard diagnostic artifacts, including the `agent` bundle,
 according to repository retention settings. Raw review packets,
 bare Git repositories, model responses and OpenCode databases live in
