@@ -83,7 +83,7 @@ class CIReviewTests(unittest.TestCase):
                 root = Path(tmp)
                 report = root / 'publish/review-report.json'
                 def review(url, out, **kwargs):
-                    self.assertEqual(kwargs, {'public_only': True, 'expected_head': HEAD, 'isolated': True})
+                    self.assertEqual(kwargs, {'public_only': True, 'expected_head': HEAD, 'isolated': True, 'structured_output': True})
                     self.assertNotIn('GH_TOKEN', os.environ)
                     self.assertNotIn('NODE_OPTIONS', os.environ)
                     self.assertNotIn('OPENCODE_CONFIG', os.environ)

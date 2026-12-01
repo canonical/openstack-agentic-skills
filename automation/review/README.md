@@ -45,8 +45,10 @@ agent job immediately before inference, even if the admission job is not
 rerun. Pending executions and retries reject a deleted or edited command. Status and denial
 reasons appear in the Actions logs; the gate does not post comments or labels.
 
-`public-default` uses the centrally pinned engine configuration. Public
-fork PRs are supported when both repositories have affirmative public
+`public-default` uses the centrally pinned engine configuration. CI requests
+strict JSON Schema output and requires routing to providers that support
+the requested parameters. Local schema, source-reference and completion
+checks still apply to every response. Public fork PRs are supported when both repositories have affirmative public
 metadata. Private, internal, missing-head and unknown-visibility PRs are
 rejected before source collection. The runner checks the requested head
 before collection and detects a head moving during collection. Reports

@@ -233,7 +233,7 @@ def isolated_environment(directory, local=False, sensitive=False, isolated=False
     return env
 
 
-def runtime_config(settings, sensitive=False):
+def runtime_config(settings, sensitive=False, schema=None):
     provider, model = settings["id"].split("/", 1)
     endpoint = local_endpoint(settings)
     deny = [{"action": "*", "resource": "*", "effect": "deny"}]
@@ -244,6 +244,12 @@ def runtime_config(settings, sensitive=False):
         body["provider"] = copy.deepcopy(settings["provider_routing"])
     if endpoint and 'enable_thinking' in settings:
         body['chat_template_kwargs'] = {'enable_thinking': settings['enable_thinking']}
+    if schema is not None:
+        if provider != 'openrouter' or endpoint:
+            raise ValueError('Schema-constrained reviews require OpenRouter')
+        body['response_format'] = {'type': 'json_schema', 'json_schema': {
+            'name': 'review_assessment', 'strict': True, 'schema': copy.deepcopy(schema)}}
+        body.setdefault('provider', {})['require_parameters'] = True
     native = {"agents": {"assessment": {"mode": "primary", "description": "Packet-only assessment",
         "system": "Follow the supplied common rules, personality, task and output schema. Return only JSON. Use no tools.",
         "permissions": deny}}, "permissions": deny, "snapshots": False,
@@ -287,7 +293,7 @@ def validate_assessment(value, task, packet, personality, schema):
 
 
 def assess(task, packet, personality, model, out, config=None, variant="current", timeout=900,
-           executable="opencode", isolated=False):
+           executable="opencode", isolated=False, structured_output=False):
     check_stop()
     settings = model_settings(model, config or configuration())
     if task == "pr-review":
@@ -307,7 +313,8 @@ def assess(task, packet, personality, model, out, config=None, variant="current"
     write_private(out / "packet.json", json.dumps(packet, ensure_ascii=False, indent=2))
     write_private(out / "schema.json", json.dumps(schema, indent=2))
     write_private(out / "version.json", json.dumps(version_identity(task, packet), indent=2))
-    native = runtime_config(settings, sensitive=task == "pr-review" and packet.get("visibility") != "public")
+    native = runtime_config(settings, sensitive=task == "pr-review" and packet.get("visibility") != "public",
+                            schema=schema if structured_output else None)
     write_private(out / "opencode.json", json.dumps(native, indent=2))
     result = {"task": task, "personality": personality, "model": settings["id"],
               "variant": variant, "status": "failed", "source_hashes": hashes,
@@ -440,7 +447,7 @@ def validate_roles(roles, config, model=None):
 
 
 def review_pr(url, out, config=None, context=(), roles=ROLES, timeout=900,
-              public_only=False, expected_head=None, isolated=False):
+              public_only=False, expected_head=None, isolated=False, structured_output=False):
     config = config or configuration()
     validate_roles(roles, config)
     info = metadata(url)
@@ -459,7 +466,8 @@ def review_pr(url, out, config=None, context=(), roles=ROLES, timeout=900,
     check_stop()
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(roles))) as pool:
         jobs = [pool.submit(assess, "pr-review", packet, role, config["roles"][role],
-                            out / role, config, "current", timeout, isolated=isolated) for role in roles]
+                            out / role, config, "current", timeout, isolated=isolated,
+                            structured_output=structured_output) for role in roles]
         results = [job.result() for job in jobs]
     head_status = {'snapshot': packet['head_sha'], 'unchanged': None,
                    'comparison': pinned_comparison, 'comparison_unchanged': None}

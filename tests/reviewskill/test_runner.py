@@ -345,6 +345,21 @@ class RunnerTests(unittest.TestCase):
                                          'product-manager': 'deepseek-v4-flash', 'security': 'glm-5.3-flash',
                                          'qa-tester': 'deepseek-v4-flash'})
 
+    def test_structured_response_uses_the_schema_and_requires_capable_routing(self):
+        settings = runner.configuration()['models']['qwen3.8-27b']
+        schema = json.loads((ROOT/'runtime/schemas/pr-assessment.schema.json').read_text())
+        original = copy.deepcopy(settings)
+        native = runner.runtime_config(settings, schema=schema)
+        body = native['providers']['openrouter']['models']['qwen/qwen3.8-27b']['body']
+        self.assertEqual(body['response_format'], {'type': 'json_schema', 'json_schema': {
+            'name': 'review_assessment', 'strict': True, 'schema': schema}})
+        self.assertEqual(body['provider'], {**settings['provider_routing'], 'require_parameters': True})
+        body['response_format']['json_schema']['schema']['required'].clear()
+        self.assertTrue(schema['required'])
+        self.assertEqual(settings, original)
+        self.assertNotIn('response_format', runner.runtime_config(settings)['providers'][
+            'openrouter']['models']['qwen/qwen3.8-27b']['body'])
+
     def test_generated_command_config_is_current_and_restricts_shell(self):
         actual = json.loads((ROOT / '.opencode/opencode.json').read_text())
         self.assertEqual(actual, configure_opencode.project_config())
@@ -367,6 +382,11 @@ if sys.argv[1]=='--version': print('fixture-1');sys.exit()
 value=json.loads(Path(os.environ['FIXTURE']).read_text())
 mode=os.environ['FIXTURE_MODE']
 if mode=='invalid-schema': value.pop('summary')
+if mode=='structured' and sys.argv[1]=='run':
+ native=json.loads(Path('.opencode/opencode.json').read_text())
+ body=native['providers']['openrouter']['models']['deepseek/deepseek-v4-flash']['body']
+ assert body['response_format']['json_schema']['strict'] is True
+ assert body['provider']['require_parameters'] is True
 if sys.argv[1]=='run':
  print(json.dumps({'sessionID':'fixture-session','type':'text','part':{'text':'{' if mode=='invalid-json' else json.dumps(value)}}));sys.exit()
 model='openrouter/deepseek/deepseek-v4-flash' if mode!='substitution' else 'other/model'
@@ -383,17 +403,17 @@ print(json.dumps({'info':({'model':{'providerID':provider,'id':model},'tokens':{
             executable.chmod(0o700)
             fixture_path = tmp / 'fixture.json'
             fixture_path.write_text(json.dumps(fixture))
-            for mode in ('valid','substitution','tool','missing-payload','truncated','missing-model','invalid-json','invalid-schema'):
+            for mode in ('valid','substitution','tool','missing-payload','truncated','missing-model','invalid-json','invalid-schema','structured'):
                 with self.subTest(mode=mode), patch.object(runner, 'private_server', side_effect=lambda executable, directory, env, agent: nullcontext(('http://fixture', env))), patch.dict(os.environ, {'FIXTURE':str(fixture_path),'FIXTURE_MODE':mode}):
                     out=tmp / mode
                     result=runner.assess('bug-triage',packet,'developer','deepseek-v4-flash',out,
-                                         executable=str(executable),timeout=10)
-                    self.assertEqual(result['status'],'valid' if mode=='valid' else 'failed')
+                                         executable=str(executable),timeout=10, structured_output=mode=='structured')
+                    self.assertEqual(result['status'],'valid' if mode in ('valid','structured') else 'failed')
                     expected_failure = {'substitution': 'model_mismatch', 'tool': 'unexpected_tool_activity',
                                         'missing-payload': 'payload_not_verified', 'truncated': 'incomplete_model_output',
                                         'missing-model': 'invalid_session_metadata', 'invalid-json': 'invalid_assessment_json',
                                         'invalid-schema': 'invalid_assessment'}
-                    if mode == 'valid':
+                    if mode in ('valid','structured'):
                         self.assertNotIn('failure_code', result)
                     else:
                         self.assertEqual(result['failure_code'], expected_failure[mode])

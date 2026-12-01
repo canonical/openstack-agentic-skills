@@ -63,7 +63,8 @@ def execute(repository, number, head, profile, report, check_only=False):
             for kind in ('CONFIG', 'DATA', 'CACHE', 'STATE'):
                 os.environ[f'XDG_{kind}_HOME'] = str(home / kind.lower())
             results, checked = runner.review_pr(url, Path(directory) / 'evidence',
-                                               public_only=True, expected_head=head, isolated=True)
+                                               public_only=True, expected_head=head, isolated=True,
+                                               structured_output=True)
             complete = (checked.get('unchanged') is True
                         and checked.get('comparison_unchanged') is True and len(results) == len(runner.ROLES)
                         and {r['personality'] for r in results} == set(runner.ROLES)
