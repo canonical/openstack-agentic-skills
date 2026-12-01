@@ -40,6 +40,20 @@ def metadata(url):
     return data
 
 
+def comparison(url, info, merge_base=None):
+    """Identify the exact GitHub comparison, including its target branch."""
+    if merge_base is None:
+        owner, repo, _ = parse_url(url)
+        base, head = info['base']['sha'], info['head']['sha']
+        data = github(f'repos/{owner}/{repo}/compare/{base}...{head}')
+        merge_base = data['merge_base_commit']['sha']
+    if not isinstance(merge_base, str) or not SHA.fullmatch(merge_base):
+        raise ValueError('Invalid merge base')
+    return {'head_sha': info['head']['sha'], 'base_sha': info['base']['sha'],
+            'merge_base_sha': merge_base, 'base_ref': info['base']['ref'],
+            'base_repository': info['base']['repo']['full_name']}
+
+
 def git(repo, *args):
     return subprocess.check_output(
         ["git", "-c", "core.hooksPath=/dev/null", "-c", "core.sharedRepository=0", "-c", "credential.interactive=false",

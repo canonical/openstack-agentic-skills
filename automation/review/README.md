@@ -1,0 +1,100 @@
+# Reusable PR reviews
+
+The central [workflow](../../.github/workflows/review.md) calls the existing
+five-role OpenCode engine through [run.py](run.py). Consumer repositories
+need only a reusable-workflow caller and an `OPENROUTER_API_KEY` secret.
+Models inspect a pinned source packet; they cannot run tools or PR code.
+
+Copy [caller.yml](caller.yml) into a consumer's `.github/workflows/` and
+replace `CENTRAL_WORKFLOW_SHA` with the full published central commit SHA.
+Grant `actions: read`, `contents: read` and `pull-requests: read`. Pass the
+named provider secret explicitly. The calling repository determines the PR
+repository; callers cannot supply another repository, tooling ref, model
+or endpoint. Manual dispatch requires the caller on its default branch.
+The central repository must permit reusable-workflow access from consumers.
+
+Maintainers are users with repository `write`, `maintain` or `admin` access,
+checked through GitHub's permission API. Automatic reviews require both the
+PR author and event actor to have one of those roles. Other authors need a
+maintainer command in a new PR comment:
+
+| Request | Behaviour |
+| --- | --- |
+| `/approve review FULL_HEAD_SHA` | Authorize and review that revision |
+| `/review FULL_HEAD_SHA` | Start a fresh review of that revision |
+| `/review` | Review the current head of a maintainer-authored PR |
+
+External PR commands require the full lowercase 40-character SHA: a queued
+command must not authorize a contributor's later push. Commands must occupy
+the entire comment; edits and additional instructions are rejected. Only
+`created` comments trigger admission. A different head requires a fresh command.
+Manual dispatch is also maintainer-only and requires an explicit head SHA.
+
+Each admitted run retains a small `review-admission` artifact for 14 days.
+GitHub reruns reuse its original SHA and recheck the original actor, rerun
+initiator, author policy, command and current head. A missing or expired
+receipt requires a fresh command. Failed-job reruns recheck admission in the
+agent job immediately before inference, even if the admission job is not
+rerun. Pending executions and retries reject a deleted or edited command. Status and denial
+reasons appear in the Actions logs; the gate does not post comments or labels.
+
+`public-default` uses the centrally pinned engine configuration. Public
+fork PRs are supported when both repositories have affirmative public
+metadata. Private, internal, missing-head and unknown-visibility PRs are
+rejected before source collection. The runner checks the requested head
+before collection and detects a head moving during collection. Reports
+identify the head, base and merge-base SHAs, target branch and repository.
+Freshness uses the target repository and branch, merge base and head.
+Unrelated base-tip advances do not invalidate the reviewed diff; both base
+tips remain recorded for provenance. A changed comparison, inconclusive
+recheck or failed role makes the report incomplete and the run fail.
+Findings still require human review.
+
+The authoritative report is `review-report.json` in the artifact named
+`review-report-RUN_ID-RUN_ATTEMPT`, capped at 128 KiB. Publication must
+succeed for the job to pass. Attempt-specific names preserve partial
+reports and let retried agent jobs publish their new result. The compiler
+also retains standard diagnostic artifacts, including the `agent` bundle,
+according to repository retention settings. Raw review packets,
+bare Git repositories, model responses and OpenCode databases live in
+owner-only temporary directories and are deleted after the attempt.
+Nothing is posted to issues or PRs. GitHub outputs are disabled or staged;
+all generated jobs have read-only GitHub permissions.
+
+The custom engine passes the one named OpenRouter key to OpenCode inside
+the AWF sandbox. It uses direct OpenRouter access through the domain
+firewall, rather than gh-aw's built-in inference credential proxy. The key
+is available to the trusted runner and OpenCode processes, never included
+in model prompts. The runner removes other credentials and config
+overrides and isolates each assessment's state. Private review remains
+unavailable here even when the standalone engine has an approved private
+route. Anonymous public GitHub API access can hit rate limits.
+
+Compile with `gh aw` v1.2.2:
+
+```sh
+gh aw compile review --no-check-update --no-logo --validate
+uv run --project reviewskill/engine --frozen python -m unittest discover -s tests/reviewskill
+node --test tests/reviewskill/*.test.*
+```
+
+Edit the Markdown sources and regenerate `review.lock.yml`; do not edit
+the lock directly. The tooling checkout is pinned to the adapter commit,
+independently of the consumer workflow pin. When changing the adapter, admission gate or
+engine, commit that change first, update the checkout SHA in `review.md`,
+and recompile. Publish both commits together so the pinned runtime exists.
+This avoids executing caller or PR-head code and avoids a self-referential
+commit pin.
+
+For a local public review, supply `OPENROUTER_API_KEY` and run:
+
+```sh
+uv run --project reviewskill/engine --frozen python automation/review/run.py \
+  --repository OWNER/REPO --number NUMBER --head FULL_HEAD_SHA \
+  --report /tmp/review-report.json
+```
+
+Add `--check-only` to validate live visibility and revision without model
+submission. Local CLI execution does not establish AWF or cross-repository
+Actions compatibility. That boundary needs a published workflow and a run
+from a separate consumer repository; no CI run is initiated by local tests.

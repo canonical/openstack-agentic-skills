@@ -1,0 +1,123 @@
+"""Report-only CI adapter for the shared packet-only review engine."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'reviewskill/engine/tools'))
+import review_runner as runner
+from artifacts import private_directory, write_private
+from routing_policy import visibility
+
+MAX_REPORT_BYTES = 128 * 1024
+
+
+def target(repository, number, head, profile):
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
+        raise ValueError('Expected an OWNER/REPO repository')
+    if any(part in {'.', '..'} for part in repository.split('/')):
+        raise ValueError('Invalid repository')
+    if not re.fullmatch(r'[1-9][0-9]*', number):
+        raise ValueError('Expected a positive PR number')
+    if not re.fullmatch(r'[0-9a-f]{40}', head):
+        raise ValueError('Expected a full lowercase head SHA')
+    if profile != 'public-default':
+        raise ValueError('Only the public-default profile is supported')
+    return f'https://github.com/{repository}/pull/{number}'
+
+
+def preflight(url, head):
+    info = runner.metadata(url)
+    if visibility(info) != 'public':
+        raise ValueError('CI review requires affirmatively public base and head repositories')
+    if info['head']['sha'] != head:
+        raise ValueError('PR head does not match the requested revision')
+
+
+def execute(repository, number, head, profile, report, check_only=False):
+    url = target(repository, number, head, profile)
+    preflight(url, head)
+    if check_only:
+        return 0
+    if not os.environ.get('OPENROUTER_API_KEY'):
+        raise ValueError('OPENROUTER_API_KEY is required')
+    # The model needs only provider credentials. The public evidence collector
+    # uses anonymous GitHub access; no repository token reaches its subprocesses.
+    allowed = {'PATH', 'LANG', 'LC_ALL', 'TMPDIR', 'OPENROUTER_API_KEY',
+               'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY',
+               'http_proxy', 'https_proxy', 'all_proxy', 'no_proxy',
+               'SSL_CERT_FILE', 'SSL_CERT_DIR', 'REQUESTS_CA_BUNDLE', 'NODE_EXTRA_CA_CERTS'}
+    previous = os.environ.copy()
+    try:
+        os.environ.clear()
+        os.environ.update({k: v for k, v in previous.items() if k in allowed})
+        with tempfile.TemporaryDirectory(prefix='public-review-') as directory:
+            home = Path(directory) / 'home'
+            private_directory(home)
+            os.environ['HOME'] = str(home)
+            for kind in ('CONFIG', 'DATA', 'CACHE', 'STATE'):
+                os.environ[f'XDG_{kind}_HOME'] = str(home / kind.lower())
+            results, checked = runner.review_pr(url, Path(directory) / 'evidence',
+                                               public_only=True, expected_head=head, isolated=True)
+            complete = (checked.get('unchanged') is True
+                        and checked.get('comparison_unchanged') is True and len(results) == len(runner.ROLES)
+                        and {r['personality'] for r in results} == set(runner.ROLES)
+                        and all(r['status'] == 'valid' for r in results))
+            roles = []
+            for result in results:
+                role = {key: result[key] for key in ('personality', 'model', 'status')}
+                if result['status'] == 'valid':
+                    role['assessment'] = runner.read(Path(result['artifact_dir']) / 'assessment.json')
+                roles.append(role)
+            value = {'repository': repository, 'pr': int(number), 'head_sha': head,
+                     'profile': profile, 'complete': complete,
+                     'head_unchanged': checked.get('unchanged'),
+                     'base_sha': checked['comparison']['base_sha'],
+                     'merge_base_sha': checked['comparison']['merge_base_sha'],
+                     'base_ref': checked['comparison']['base_ref'],
+                     'base_repository': checked['comparison']['base_repository'],
+                     'comparison_unchanged': checked.get('comparison_unchanged'),
+                     'current_comparison': checked.get('current_comparison'), 'roles': roles,
+                     'verification_boundary': 'Model inspection of a pinned source packet; '
+                     'PR code and tests were not executed. Findings require human review.'}
+            content = json.dumps(value, indent=2, ensure_ascii=False) + '\n'
+            if len(content.encode()) > MAX_REPORT_BYTES:
+                raise ValueError('Report exceeds 128 KiB; refusing artifact publication')
+            private_directory(report.parent, exist_ok=True)
+            write_private(report, content)
+            return 0 if complete else 1
+    finally:
+        os.environ.clear()
+        os.environ.update(previous)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--repository', default=os.environ.get('REVIEW_REPOSITORY'))
+    parser.add_argument('--number', default=os.environ.get('REVIEW_NUMBER'))
+    parser.add_argument('--head', default=os.environ.get('REVIEW_HEAD'))
+    parser.add_argument('--profile', default=os.environ.get('REVIEW_PROFILE', 'public-default'))
+    parser.add_argument('--report', type=Path, default=Path('/tmp/gh-aw/agent/review-report.json'))
+    parser.add_argument('--check-only', action='store_true')
+    parser.add_argument('workflow_prompt', nargs='?', help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if not all((args.repository, args.number, args.head)):
+        parser.error('Repository, PR number and expected head SHA are required')
+    try:
+        status = execute(args.repository, args.number, args.head, args.profile,
+                         args.report, args.check_only)
+    except Exception as error:
+        # Provider responses and source-bearing exceptions must stay out of logs.
+        print(f'Review refused or failed ({type(error).__name__}); no successful review claimed.',
+              file=sys.stderr)
+        return 1
+    print('Public PR preflight passed.' if args.check_only else 'Review report written.')
+    return status
+
+
+if __name__ == '__main__':
+    sys.exit(main())
