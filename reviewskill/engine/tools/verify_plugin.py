@@ -26,7 +26,9 @@ from review_runner import isolated_environment
 
 def packed_runtime(tarball):
     required = {'package.json', 'plugin/index.mjs', 'plugin/runner.mjs', 'plugin/resources.json',
-                'tools/assessment.py', 'tools/artifacts.py', 'tools/routing_policy.py', 'tools/review_runner.py', 'tools/lifecycle.py',
+                'tools/assessment.py', 'tools/artifacts.py', 'tools/routing_policy.py', 'tools/personality_registry.py', 'tools/review_policy.py',
+                  'config/review.json', 'runtime/schemas/review-policy.schema.json',
+                  'runtime/schemas/policy-findings.schema.json', 'personalities/maintainer.md', 'tools/review_runner.py', 'tools/lifecycle.py',
                 'personalities/common.md', 'personalities/developer.md', 'personalities/sre.md',
                 'personalities/product-manager.md', 'personalities/security.md', 'personalities/qa-tester.md',
                 '.opencode/skills/review-pr/SKILL.md', 'pyproject.toml', 'uv.lock'}

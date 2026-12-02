@@ -1,7 +1,7 @@
 # Reusable PR reviews
 
 The central [workflow](../../.github/workflows/review.md) calls the existing
-five-role OpenCode engine through [run.py](run.py). Consumer repositories
+OpenCode engine through [run.py](run.py). Consumer repositories
 need only a reusable-workflow caller and an `OPENROUTER_API_KEY` secret.
 Models inspect a pinned source packet; they cannot run tools or PR code.
 The compiled workflow embeds its prompt sources, so consumers do not need
@@ -111,6 +111,13 @@ in model prompts. The runner removes other credentials and config
 overrides and isolates each assessment's state. Private review remains
 unavailable here even when the standalone engine has an approved private
 route. Anonymous public GitHub API access can hit rate limits.
+
+All PR targets receive Maintainer alongside the five existing reviewers.
+Targets matching `stable/*` also receive shared backport requirements,
+using `main` as the source branch. Optional target-branch `.github/review-policy.yml`
+overrides the central defaults and can add registered roles. See
+[repository policy](../../reviewskill/engine/docs/repository-policy.md).
+Policy findings appear in the main review; source defects can appear inline.
 
 Compile with `gh aw` v1.2.2:
 

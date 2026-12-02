@@ -25,8 +25,13 @@ arguments; do not interpolate untrusted text into shell commands.
 UV_PROJECT_ENVIRONMENT='/absolute/cache/review-personalities/venv' uv run --frozen --project '<skill-dir>/engine' python '<skill-dir>/engine/tools/review_runner.py' review-pr --url 'https://github.com/OWNER/REPO/pull/NUMBER' --out '/absolute/review-artifacts/new-unique-run'
 ```
 
-The default run uses Developer, SRE, Product Manager, Security and QA Tester.
+The default PR run uses Developer, SRE, Product Manager, Security, QA Tester
+and Maintainer. Targets matching `stable/*` also receive central backport rules.
 `--roles developer` selects a smaller run; report which roles were omitted.
+`--roles maintainer` selects the PR-only Maintainer perspective. Target-branch
+repository policy can add approved roles to the defaults; see
+[repository policy](../engine/docs/repository-policy.md) for rule ownership,
+backport evidence and structured policy findings.
 Use `--config /absolute/config.json` for another explicit model registry. Private or unknown-visibility PRs require
 a local model or an explicitly approved OpenRouter route; see the
 [engine policy](../engine/README.md#private-pr-routing). The coordinator wrappers
@@ -34,7 +39,7 @@ reject private PRs. Use the direct CLI and keep returned private artifacts out
 of unapproved hosted assistants.
 
 Allow up to 35 minutes for the full CLI run: each assessment is bounded at 900
-seconds and the five default roles run in two waves of at most four; allow time
+seconds and the six default PR roles run in two waves of at most four; allow time
 for evidence collection and coordination as well. Use a
 foreground shell invocation where supported. If the host backgrounds it, wait
 for that invocation to finish; do not start another review merely because the

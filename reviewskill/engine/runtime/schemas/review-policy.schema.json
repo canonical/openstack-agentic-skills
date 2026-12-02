@@ -1,0 +1,23 @@
+{
+  "type": "object", "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "version": {"const": 1, "type": "integer"},
+    "additional_roles": {"type": "array", "maxItems": 8, "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"}},
+    "rule_sources": {"type": "array", "maxItems": 4, "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}},
+    "requirements": {"type": "array", "maxItems": 20, "items": {
+      "type": "object", "additionalProperties": false, "required": ["id", "description"],
+      "properties": {"id": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]*$"},
+                     "description": {"type": "string", "minLength": 1}}}},
+    "backports": {"type": "object", "additionalProperties": false,
+      "properties": {
+        "target_branches": {"type": "array", "maxItems": 8,
+          "items": {"type": "string", "minLength": 1}},
+        "source_branch": {"type": "string", "minLength": 1},
+        "provenance": {"const": "upstream-or-explained-direct-fix"},
+        "adapted_pick_requires_explanation": {"type": "boolean"}
+      }}
+  }
+}

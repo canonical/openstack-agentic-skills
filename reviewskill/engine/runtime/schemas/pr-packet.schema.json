@@ -125,6 +125,21 @@
         "private",
         "unknown"
       ]
+    },
+    "base_ref": {
+      "type": "string"
+    },
+    "repository_policy": {
+      "type": "object"
+    },
+    "policy_rules": {
+      "type": "object"
+    },
+    "maintainer_checks": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
     }
   },
   "required": [

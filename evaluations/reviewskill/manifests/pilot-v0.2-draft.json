@@ -50,7 +50,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "6ac48869c4834bd3ec5e82eef099673f25e855a8bcb9407dab82d04a7e60e969"
+      "sha256": "32c7adde3efe4178d4113868bc8b2a109dafbcd07721127b2ca0944eae6be1e5"
     },
     {
       "path": "benchmarks/assertions.mjs",
@@ -79,6 +79,10 @@
     {
       "path": "benchmarks/smoke.json",
       "sha256": "f47e86ef1ca6a7cf6f8540abea048b3f7ff2c90d7bb9932a710fd254b2cece91"
+    },
+    {
+      "path": "cases/maintainer/scenarios.json",
+      "sha256": "4cc0e7aae5e179b2238dabf321dddb5d3685d798affd1f7491f2b3df0a77ff43"
     },
     {
       "path": "cases/pilot/BT001/input.json",
@@ -506,11 +510,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "c6846a2fa2a3e937c3a0c4957982482204820a47e9f9f4ddfea89a6dc3d8bc14"
+      "sha256": "80d2bcef98743e3b7e887e98391f3e1f36041283bed2f40a189f77041bf5d59a"
     },
     {
       "path": "package.json",
-      "sha256": "da41929cc7c25a9b8c07da81e23965a116b1f3169d18e2bf18cf1f605c22704b"
+      "sha256": "fbe24b56e623435d10a92f75c11514eec7c15dc053a4758ff20f75f803f93b85"
     },
     {
       "path": "schemas/development-scorecard.schema.json",

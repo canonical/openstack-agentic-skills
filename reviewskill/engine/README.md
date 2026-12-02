@@ -3,6 +3,11 @@
 Runs independent Developer, SRE, Product Manager, Security and QA Tester
 assessments of pinned GitHub PR evidence or supplied bug packets.
 
+All PR targets automatically add Maintainer. Targets matching `stable/*`
+also receive central backport rules. Repositories can override defaults and add requirements through [repository policy](docs/repository-policy.md).
+The same guide covers adding a personality and inspecting clean/adapted
+backports without a model call.
+
 ## Run
 
 Requirements: uv, Python 3.12+, Git and OpenCode. Linux integration was exercised
@@ -37,8 +42,12 @@ live behavior. The renderer preserves conclusions without voting on approval.
 
 ## Private PR routing
 
-Private or unknown-visibility PRs fail before source collection unless every
-selected assessment uses a local model or an explicitly approved hosted route.
+Private or unknown-visibility PRs fail before cloning PR source or collecting
+the diff unless every selected assessment uses a local model or an explicitly
+approved hosted route. For policy-selected roles, preflight reads only the
+pinned target policy and governing rule documents through GitHub metadata APIs
+(with bounded directory and blob reads), then checks their model routes. The
+collected policy must match this preflight before inference.
 Local endpoint and active-provider checks still apply. Hosted approval currently
 supports OpenRouter routes only and requires all of these per-model settings:
 

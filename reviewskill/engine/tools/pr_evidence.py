@@ -9,6 +9,7 @@ import urllib.request
 from pathlib import Path
 from routing_policy import visibility
 from artifacts import private_directory, write_private
+import review_policy
 
 PR_URL = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pull/([1-9][0-9]*)/?\Z")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
@@ -29,13 +30,18 @@ def parse_url(url):
     return match.groups()
 
 
-def github(path):
+def github(path, max_bytes=None):
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "review-personalities"}
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if token:
         headers["Authorization"] = "Bearer " + token
     request = urllib.request.Request("https://api.github.com/" + path, headers=headers)
     with urllib.request.urlopen(request, timeout=60) as response:
+        if max_bytes is not None:
+            data = response.read(max_bytes + 1)
+            if len(data) > max_bytes:
+                raise ReviewRefused('metadata_too_large', 'Metadata exceeds collection limit')
+            return json.loads(data)
         return json.load(response)
 
 
@@ -122,7 +128,7 @@ def imported_context(files, tree):
     return wanted
 
 
-def prepare(url, out, context=(), max_bytes=2_000_000, info=None):
+def prepare(url, out, context=(), max_bytes=2_000_000, info=None, include_maintenance=False):
     owner, repository, number = parse_url(url)
     info = metadata(url) if info is None else info
     base, head = info["base"]["sha"], info["head"]["sha"]
@@ -140,6 +146,10 @@ def prepare(url, out, context=(), max_bytes=2_000_000, info=None):
         f"refs/pull/{number}/head:refs/review/head")
     if git(bare, "rev-parse", "refs/review/head").decode().strip() != head:
         raise ReviewRefused('pr_head_changed', "PR head changed while preparing; no assessment started")
+    try:
+        policy = review_policy.load_policy(bare, base, git)
+    except Exception:
+        raise ReviewRefused('repository_policy_invalid', 'Invalid target-branch review policy') from None
     paths = git(bare, "diff", "--no-renames", "--name-only", "-z", merge_base, head).decode().split("\0")
     paths = [path for path in paths if path]
     files = [{"path": path, "base": read_blob(bare, merge_base, path),
@@ -155,6 +165,14 @@ def prepare(url, out, context=(), max_bytes=2_000_000, info=None):
               "context": [{"path": path, "head": read_blob(bare, head, path)} for path in sorted(extra)],
               "diff": git(bare, "diff", "--no-ext-diff", "--no-textconv", "--no-renames",
                           "--no-color", merge_base, head).decode("utf-8", errors="replace")}
+    packet['base_ref'] = info.get('base', {}).get('ref', '')
+    packet['repository_policy'] = policy
+    packet['policy_rules'] = review_policy.rules(policy, packet['base_ref'])
+    packet['maintainer_checks'] = []
+    if policy['present'] or include_maintenance or policy['config']['additional_roles']:
+        packet['maintainer_checks'] = review_policy.collect_checks(
+            bare, policy, packet['base_ref'], f'repos/{owner}/{repository}/pulls/{number}',
+            remote, lambda path: github(path, max_bytes=512*1024), git, head)
     encoded = json.dumps(packet, ensure_ascii=False, indent=2).encode()
     if len(encoded) > max_bytes:
         raise ReviewRefused('packet_too_large',
@@ -164,3 +182,21 @@ def prepare(url, out, context=(), max_bytes=2_000_000, info=None):
         "merge_base": merge_base, "packet_sha256": hashlib.sha256(encoded).hexdigest(),
         "changed_files": paths, "context_files": sorted(extra)}, indent=2))
     return packet
+
+
+def policy_metadata(url, info):
+    owner, repository, _ = parse_url(url)
+    base = info['base']['sha']
+    if not SHA.fullmatch(base):
+        raise ValueError('Invalid policy revision')
+    return review_policy.load_policy_metadata(f'{owner}/{repository}', base,
+                                              lambda path: github(path, max_bytes=512*1024))
+
+
+def recheck_policy(url, repo, info):
+    owner, repository, _ = parse_url(url)
+    base = info['base']['sha']
+    if not SHA.fullmatch(base):
+        raise ValueError('Invalid policy revision')
+    git(repo, 'fetch', '--depth=1', '--no-tags', f'https://github.com/{owner}/{repository}.git', base)
+    return review_policy.load_policy(repo, base, git)
