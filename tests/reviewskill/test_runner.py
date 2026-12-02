@@ -303,6 +303,24 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(pr_evidence.imported_context(files, {'service/helper.py','service/__init__.py','other.py'}),
                          {'service/helper.py','service/__init__.py'})
 
+    def test_collection_refusals_do_not_write_a_packet(self):
+        info = {'base': {'sha': 'b'*40, 'repo': {'private': False}},
+                'head': {'sha': 'a'*40, 'repo': {'private': False}}, 'title': 'Fixture'}
+        for fetched_head, limit, code in [('c'*40, 2000000, 'pr_head_changed'),
+                                          ('a'*40, 1, 'packet_too_large')]:
+            def git(repo, *args):
+                return fetched_head.encode() if args[0] == 'rev-parse' else b''
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as tmp, \
+                    patch.object(pr_evidence, 'github', return_value={
+                        'merge_base_commit': {'sha': 'b'*40}}), \
+                    patch.object(pr_evidence, 'git', side_effect=git):
+                out = Path(tmp)/'snapshot'
+                with self.assertRaises(ValueError) as caught:
+                    pr_evidence.prepare('https://github.com/example/repo/pull/1', out,
+                                        max_bytes=limit, info=info)
+                self.assertEqual(getattr(caught.exception, 'code', None), code)
+                self.assertFalse((out/'packet.json').exists())
+
     def test_location_head_and_inventory_validation(self):
         packet = {'head_sha': 'a'*40, 'files':[{'path':'deleted.py','head':None,
                    'base':{'content':'old\n','line_count':1}}]}

@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 
 from jsonschema import Draft202012Validator, ValidationError
 
-from pr_evidence import comparison, metadata, prepare
+from pr_evidence import ReviewRefused, comparison, metadata, prepare
 from opencode_server import private_server, verify_local_provider, verify_hosted_route
 from assessment import check_evidence_refs
 from evidence_version import version_identity, version_lines, finding_link
@@ -480,11 +480,12 @@ def review_pr(url, out, config=None, context=(), roles=ROLES, timeout=900,
     validate_roles(roles, config)
     info = metadata(url)
     if expected_head is not None and info["head"]["sha"] != expected_head:
-        raise ValueError("PR head does not match the requested revision")
+        raise ReviewRefused('pr_head_changed', "PR head does not match the requested revision")
     scope = visibility(info)
     if public_only and scope != 'public':
-        raise ValueError('The coordinator wrapper supports public PRs only; use the direct '
-                         'review-pr CLI with an approved route for private PRs')
+        raise ReviewRefused('pr_visibility_rejected',
+                            'The coordinator wrapper supports public PRs only; use the direct '
+                            'review-pr CLI with an approved route for private PRs')
     schema = read(ROOT / 'runtime/schemas/pr-assessment.schema.json') if structured_output else None
     for role in roles:
         settings = model_settings(config['roles'][role], config)

@@ -9,7 +9,7 @@ the central workflow Markdown files.
 
 Copy [caller.yml](caller.yml) into a consumer's `.github/workflows/` and
 replace `CENTRAL_WORKFLOW_SHA` with the full published central commit SHA.
-Grant `actions: read`, `contents: read` and `pull-requests: read`. Pass the
+Grant `actions: read`, `contents: read` and `pull-requests: write`. Pass the
 named provider secret explicitly. The calling repository determines the PR
 repository; callers cannot supply another repository, tooling ref, model
 or endpoint. Manual dispatch requires the caller on its default branch.
@@ -68,21 +68,40 @@ The authoritative report is `review-report.json` in the artifact named
 succeed for the job to pass. Failed roles include a failure code and
 exception class in the report and logs, with numeric HTTP status codes
 for provider errors. Raw exception messages and model responses remain in
-temporary evidence. Failures before role results are
-assembled retain a small failure report, including an HTTP status when
-available. Inference cancellation stops child commands and removes
-unpublished temporary evidence. Attempt-specific names avoid upload conflicts on partial retries. GitHub
-full reruns replace earlier artifacts, so download reports before rerunning. The compiler
+temporary evidence. Failures before role results are assembled retain a
+small failure report, including an HTTP status when available. Expected
+refusals use `pr_head_changed`, `pr_visibility_rejected`,
+`provider_credentials_missing` or `packet_too_large`; these still fail the
+review before inference. Inference cancellation stops child commands and
+removes unpublished temporary evidence. Attempt-specific names avoid
+upload conflicts on partial retries. GitHub full reruns replace earlier
+artifacts, so download reports before rerunning. The compiler
 also retains standard diagnostic artifacts, including the `agent` bundle,
 according to repository retention settings. Raw review packets,
 bare Git repositories, model responses and OpenCode databases live in
 owner-only temporary directories and are deleted after the attempt.
-Successful runs submit a terminal `noop` through gh-aw safeoutputs; the
-review findings remain in the report artifact. Submission failure fails
-the agent job. Review findings are not posted to issues or PRs.
-Model-generated GitHub outputs are disabled or staged. Only the
-deterministic approval-notice job has PR comment permission. The admission,
-inference and report-processing jobs have read-only GitHub permissions.
+Successful runs publish one consolidated GitHub review through gh-aw's
+native safe-output handlers. The main review shows each reviewer's verdict
+and all findings; up to ten findings are attached to code lines. Identical
+findings from multiple reviewers share one inline comment. Comments use
+RIGHT for head lines and LEFT for base lines, and the review is pinned to
+the admitted commit. Native publication falls back to review-body content
+when GitHub cannot anchor an inline comment. Each complete new run creates
+a new review; earlier reviews remain in the PR history.
+
+Reviews use the informational `COMMENT` event. Recommendations to change
+the code appear in the summary, without casting an automatic approval or
+request-changes vote. The pipeline passes when review execution and
+publication succeed. Failed or stale assessments retain their report and
+fail the run without staging a completed review. Publication is disabled
+when preparation belongs to another workflow attempt, preventing stale
+artifacts from reposting reviews on partial reruns.
+
+Models cannot post to GitHub. The trusted adapter formats validated
+assessments and records review outputs; native gh-aw publishes them in a
+separate job. The compiler grants PR write permission to the trusted
+approval-notice, safe-output and conclusion jobs. Admission and inference
+remain read-only, and model subprocesses receive no GitHub credentials.
 
 The custom engine passes the one named OpenRouter key to OpenCode inside
 the AWF sandbox. It uses direct OpenRouter access through the domain

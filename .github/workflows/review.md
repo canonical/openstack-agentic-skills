@@ -27,7 +27,7 @@ on:
       uses: actions/checkout@v7.0.1
       with:
         repository: canonical/openstack-agentic-skills
-        ref: 0dcd55547427a173e2d4949ca2feef93a56bd90f
+        ref: 5e053ef30bb7752b916415a10fd5899bb1a48c08
         path: .review-admission
         persist-credentials: false
     - name: Authorize and pin the review request
@@ -64,6 +64,8 @@ if: needs.pre_activation.outputs.review_allowed == 'true'
 jobs:
   agent:
     needs: [activation, pre_activation]
+  safe_outputs:
+    needs: [activation, agent, pre_activation]
   approval_notice:
     outputs:
       output: ''
@@ -82,7 +84,7 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           repository: canonical/openstack-agentic-skills
-          ref: 0dcd55547427a173e2d4949ca2feef93a56bd90f
+          ref: 5e053ef30bb7752b916415a10fd5899bb1a48c08
           path: .review-notice
           persist-credentials: false
       - name: Explain maintainer approval for contributor PRs
@@ -102,6 +104,8 @@ jobs:
     outputs:
       review_preparation_attempt: ${{ github.run_attempt }}
       review_allowed: ${{ steps.review_request.outputs.allowed }}
+      review_head: ${{ steps.review_request.outputs.head }}
+      review_number: ${{ steps.review_request.outputs.number }}
 checkout: false
 inlined-imports: true
 strict: true
@@ -118,7 +122,7 @@ tools:
   github: false
 safe-outputs:
   create-issue: false
-  staged: true
+  staged: ${{ needs.pre_activation.outputs.review_preparation_attempt != github.run_attempt }}
   threat-detection: false
   activation-comments: false
   report-failure-as-issue: false
@@ -131,12 +135,21 @@ safe-outputs:
     create-issue: false
   report-missing-data:
     create-issue: false
+  submit-pull-request-review:
+    max: 1
+    allowed-events: [COMMENT]
+    target: ${{ needs.pre_activation.outputs.review_number }}
+    commit-id: ${{ needs.pre_activation.outputs.review_head }}
+  create-pull-request-review-comment:
+    max: 10
+    target: ${{ needs.pre_activation.outputs.review_number }}
+    commit-id: ${{ needs.pre_activation.outputs.review_head }}
 steps:
   - name: Check out trusted central tooling
     uses: actions/checkout@v7.0.1
     with:
       repository: canonical/openstack-agentic-skills
-      ref: 0dcd55547427a173e2d4949ca2feef93a56bd90f
+      ref: 5e053ef30bb7752b916415a10fd5899bb1a48c08
       path: .review-tooling
       persist-credentials: false
   - name: Prepare Python runtime
@@ -187,4 +200,5 @@ post-steps:
 ---
 
 Run the trusted personality review adapter for the calling repository's
-requested PR and head SHA. Produce a bounded report without posting to GitHub.
+requested PR and head SHA. Retain the report and publish a summary with inline
+findings through the native safe-output review handlers.
