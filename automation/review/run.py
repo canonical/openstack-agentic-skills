@@ -101,6 +101,9 @@ def execute(repository, number, head, profile, report, check_only=False):
                     # from model text or exception messages containing source data.
                     role['failure'] = {'code': result.get('failure_code', 'unclassified_failure'),
                                        'exception_type': result.get('error_type', 'UnknownError')}
+                    validation = result.get('validation_code')
+                    if isinstance(validation, str) and validation in runner.ASSESSMENT_CODES:
+                        role['failure']['validation_code'] = validation
                     status = result.get('provider_http_status')
                     if type(status) is int and 400 <= status <= 599:
                         role['failure']['http_status'] = status
@@ -134,6 +137,8 @@ def execute(repository, number, head, profile, report, check_only=False):
                 if role['status'] != 'valid':
                     failure = role['failure']
                     detail = failure['exception_type']
+                    if 'validation_code' in failure:
+                        detail += ', ' + failure['validation_code']
                     if 'http_status' in failure:
                         detail += f", HTTP {failure['http_status']}"
                     print(f"{role['personality']}: {failure['code']} ({detail})", file=sys.stderr)

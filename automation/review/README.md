@@ -51,8 +51,9 @@ comments or labels.
 
 `public-default` uses the centrally pinned engine configuration. CI requests
 strict JSON Schema output and requires routing to providers that support
-the requested parameters. Local schema, source-reference and completion
-checks still apply to every response. Public fork PRs are supported when
+the requested parameters. The response schema binds the pinned head, allowed finding paths and complete
+changed-file inventory. Local schema, source-reference and completion checks
+still apply to every response. Public fork PRs are supported when
 both repositories have affirmative public metadata. Private, internal, missing-head and unknown-visibility PRs are
 rejected before source collection. The runner checks the requested head
 before collection and detects a head moving during collection. Reports
@@ -66,9 +67,10 @@ Findings still require human review.
 The authoritative report is `review-report.json` in the artifact named
 `review-report-RUN_ID-RUN_ATTEMPT`, capped at 128 KiB. Publication must
 succeed for the job to pass. Failed roles include a failure code and
-exception class in the report and logs, with numeric HTTP status codes
-for provider errors. Raw exception messages and model responses remain in
-temporary evidence. Failures before role results are assembled retain a
+exception class in the report and logs, with source-free validation codes
+(such as `file_inventory_mismatch` or `finding_location_invalid`) and numeric
+HTTP status codes for provider errors. Raw exception messages and model
+responses stay in temporary evidence and are deleted during CI cleanup. Failures before role results are assembled retain a
 small failure report, including an HTTP status when available. Expected
 refusals use `pr_head_changed`, `pr_visibility_rejected`,
 `provider_credentials_missing` or `packet_too_large`; these still fail the

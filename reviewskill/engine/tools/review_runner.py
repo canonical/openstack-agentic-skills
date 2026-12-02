@@ -28,6 +28,19 @@ from evidence_version import version_identity, version_lines, finding_link
 from lifecycle import STOP, check_stop, request_stop
 
 ROOT = Path(__file__).resolve().parents[1]
+ASSESSMENT_CODES = frozenset({'schema_mismatch', 'personality_mismatch', 'case_mismatch',
+                             'head_mismatch', 'file_inventory_mismatch', 'finding_location_invalid',
+                             'policy_reference_invalid', 'adaptation_evidence_missing'})
+
+
+class AssessmentError(ValueError):
+    """A validation failure with a source-free diagnostic identity."""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
 ROLES = default_roles()
 PROFILES = (*ROLES, "baseline")
 VARIANTS = ("current", "common-only", "json-instance-v1", "qa-ledger-v1")
@@ -126,6 +139,18 @@ def payload(task, packet, personality, variant="current", config=None):
         sources.append(prompt)
     sources.append(ROOT / "tasks" / (task + ".md"))
     schema = schema_for(task, personality, config)
+    if task == 'pr-review':
+        if 'head_sha' in packet:
+            schema['properties']['head_sha'] = {'enum': [packet['head_sha']]}
+        if 'files' in packet:
+            paths = sorted(f['path'] for f in packet['files'])
+            inventory = schema['properties']['reviewed_files']
+            inventory.update(minItems=len(paths), maxItems=len(paths))
+            if paths:
+                inventory['items'] = {'enum': paths}
+                schema['properties']['findings']['items']['properties']['path'] = {'enum': paths}
+            else:
+                schema['properties']['findings']['maxItems'] = 0
     text = f"Task: {task}; supplied personality/profile: {personality}.\n\n"
     for path in sources:
         text += "## " + path.relative_to(ROOT).as_posix() + "\n" + path.read_text() + "\n\n"
@@ -290,30 +315,30 @@ def runtime_config(settings, sensitive=False, schema=None):
 def validate_assessment(value, task, packet, personality, schema):
     Draft202012Validator(schema).validate(value)
     if value["personality"] != personality:
-        raise ValueError("Returned personality does not match request")
+        raise AssessmentError('personality_mismatch', "Returned personality does not match request")
     if task == "bug-triage":
         if value["case_id"] != packet["case_id"]:
-            raise ValueError("Returned case id does not match packet")
+            raise AssessmentError('case_mismatch', "Returned case id does not match packet")
         check_evidence_refs(value, {e["id"] for e in packet["evidence"]})
     else:
         if value["head_sha"] != packet["head_sha"]:
-            raise ValueError("Returned head does not match pinned PR")
+            raise AssessmentError('head_mismatch', "Returned head does not match pinned PR")
         changed = {f["path"]: f for f in packet["files"]}
         if set(value["reviewed_files"]) != set(changed):
-            raise ValueError("Review does not account for the complete changed-file inventory")
+            raise AssessmentError('file_inventory_mismatch', "Review does not account for the complete changed-file inventory")
         for finding in value["findings"]:
             entry = changed.get(finding["path"])
             blob = (entry or {}).get(finding["side"])
             if not blob or not 1 <= finding["line"] <= blob.get("line_count", 0):
-                raise ValueError("Finding location is not a valid changed-file source line")
+                raise AssessmentError('finding_location_invalid', "Finding location is not a valid changed-file source line")
         valid_rules = packet.get('policy_rules', {})
         valid_checks = {c['id']: c for c in packet.get('maintainer_checks', [])}
         for finding in value.get('policy_findings', []):
             if finding['rule_id'] not in valid_rules or not set(finding['check_ids']) <= set(valid_checks):
-                raise ValueError('Policy finding cites unknown rules or checks')
+                raise AssessmentError('policy_reference_invalid', 'Policy finding cites unknown rules or checks')
             if (finding['rule_id'] == 'backports.adaptation-explained'
                     and not any(valid_checks[c]['status'] == 'adapted' for c in finding['check_ids'])):
-                raise ValueError('Adaptation findings require an observed adapted pick')
+                raise AssessmentError('adaptation_evidence_missing', 'Adaptation findings require an observed adapted pick')
 
 
 def provider_http_status(path):
@@ -465,6 +490,11 @@ def assess(task, packet, personality, model, out, config=None, variant="current"
         result["error"] = str(error)
         result["failure_code"] = failure_code
         result["error_type"] = type(error).__name__
+        if failure_code == 'invalid_assessment':
+            if isinstance(error, AssessmentError):
+                result['validation_code'] = error.code
+            elif isinstance(error, ValidationError):
+                result['validation_code'] = 'schema_mismatch'
     finally:
         result["elapsed_seconds"] = time.monotonic() - start
         write_private(out / "result.json", json.dumps(result, indent=2))

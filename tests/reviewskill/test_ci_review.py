@@ -335,6 +335,24 @@ runpy.run_path(ci_path, run_name='__main__')
             self.assertIn('HTTP 401', log.getvalue())
             self.assertNotIn('DO_NOT_EXPORT_PROVIDER_PAYLOAD', report.read_text() + log.getvalue())
 
+    def test_validation_diagnostics_export_only_source_free_codes(self):
+        for code in ['file_inventory_mismatch', 'DO_NOT_EXPORT_PRIVATE_SOURCE', None]:
+            results = [{'personality': role, 'model': 'fixture/model', 'status': 'failed',
+                        'failure_code': 'invalid_assessment', 'error_type': 'AssessmentError',
+                        'validation_code': code} for role in ci.runner.ROLES]
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as tmp, \
+                    patch.object(ci.runner, 'metadata', return_value=info()), \
+                    patch.object(ci.runner, 'review_pr', return_value=(results, {
+                        'unchanged': True, 'comparison_unchanged': True, 'comparison': COMPARISON})), \
+                    patch.dict(os.environ, {'OPENROUTER_API_KEY': 'synthetic-key'}):
+                report = Path(tmp)/'report.json'
+                self.assertEqual(ci.execute('example/repo', '1', HEAD, 'public-default', report), 1)
+                value = json.loads(report.read_text())
+                for role in value['roles']:
+                    self.assertEqual(role['failure'].get('validation_code'),
+                                     code if code == 'file_inventory_mismatch' else None)
+                self.assertNotIn('DO_NOT_EXPORT_PRIVATE_SOURCE', report.read_text())
+
     def test_input_boundary(self):
         self.assertEqual(ci.target('example/repo', '1', HEAD, 'public-default'), URL)
         for repository, number, head, profile in (
