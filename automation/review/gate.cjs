@@ -99,6 +99,9 @@ async function admit({api, context, inputs = {}, receipt = null, phase = 'prepar
       || !SHA.test(pr.head?.sha || '')) {
     return deny('Review requires an open PR with affirmatively public base and head repositories.');
   }
+  if (request.kind === 'automatic' && pr.draft === true) {
+    return deny('Draft PRs are not reviewed automatically; use a maintainer /review command.');
+  }
   const authorTrusted = await maintainer(pr.user?.login);
   if (request.kind === 'automatic' && !authorTrusted) {
     return deny('Awaiting a maintainer /approve review command for this contributor PR.');

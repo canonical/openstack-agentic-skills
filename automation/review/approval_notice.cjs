@@ -21,7 +21,7 @@ async function notify({api, context, post}) {
       throw error;
     }
   };
-  const eligible = pr => pr?.number === number && pr.state === 'open'
+  const eligible = pr => pr?.number === number && pr.state === 'open' && pr.draft !== true
     && pr.base?.repo?.full_name === repository && publicRepository(pr.base?.repo)
     && publicRepository(pr.head?.repo) && pr.head.sha === head;
   const pr = await current();

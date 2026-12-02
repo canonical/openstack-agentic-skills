@@ -17,8 +17,9 @@ The central repository must permit reusable-workflow access from consumers.
 
 Maintainers are users with repository `write`, `maintain` or `admin` access,
 checked through GitHub's permission API. Automatic reviews require both the
-PR author and event actor to have one of those roles. Other authors need a
-maintainer command in a new PR comment:
+PR author and event actor to have one of those roles. Draft PRs are skipped;
+marking them ready for review applies the normal automatic-review rules.
+Other authors need a maintainer command in a new PR comment:
 
 | Request | Behaviour |
 | --- | --- |
@@ -31,9 +32,12 @@ command must not authorize a contributor's later push. Commands must occupy
 the entire comment; edits and additional instructions are rejected. Only
 `created` comments trigger admission. A different head requires a fresh command.
 Manual dispatch is also maintainer-only and requires an explicit head SHA.
+Explicit maintainer commands and manual dispatch can review drafts. These
+requests do not enable automatic reviews on later pushes to a draft PR.
 
-External contributor PRs receive a comment with the exact approval and
-review commands for their current commit. Each new push receives a fresh
+External contributor PRs that are ready for review receive a comment with
+the exact approval and review commands for their current commit. Drafts
+receive no approval notices. Each new push to a ready PR receives a fresh
 notice; duplicate events for the same commit do not repeat it. Notices
 never authorize a review.
 
