@@ -8,7 +8,7 @@ function fixture() {
   const context = {eventName: 'pull_request_target', repo: {owner: 'example', repo: 'repo'},
     payload: {action: 'opened', number: 1, repository: {full_name: 'example/repo'},
       pull_request: {head: {sha: HEAD}}}};
-  const pr = {number: 1, state: 'open', user: {login: 'contributor'},
+  const pr = {number: 1, state: 'open', draft: false, user: {login: 'contributor'},
     base: {repo: {full_name: 'example/repo', private: false}},
     head: {sha: HEAD, repo: {full_name: 'contributor/repo', private: false}}};
   const comments = [];
@@ -51,6 +51,21 @@ test('external PRs receive professional commands for the current commit and each
   assert.ok(f.posted[1].includes(`/approve review ${NEXT}`));
 });
 
+test('draft contributor PRs remain quiet until marked ready', async () => {
+  for (const action of ['opened', 'reopened', 'synchronize', 'ready_for_review']) {
+    const f = fixture();
+    f.context.payload.action = action;
+    f.pr.draft = true;
+    assert.equal(await notify(f), false, action);
+    assert.equal(f.posted.length, 0);
+    assert.equal(f.calls.some(route => route.includes('/comments?')), false);
+    f.pr.draft = false;
+    f.context.payload.action = 'ready_for_review';
+    assert.equal(await notify(f), true);
+    assert.equal(f.posted.length, 1);
+  }
+});
+
 test('maintainer PRs, unsupported events and nonpublic or stale PRs receive no notice', async () => {
   for (const alter of [
     f => {f.roles.contributor = 'write';}, f => {f.roles.contributor = 'maintain';},
@@ -84,8 +99,9 @@ test('permission API failures do not produce approval notices', async () => {
   assert.equal(f.posted.length, 0);
 });
 
-test('a push or closure during pagination suppresses an obsolete notice', async () => {
-  for (const change of [f => {f.pr.head.sha = NEXT;}, f => {f.pr.state = 'closed';}]) {
+test('a push, closure or return to draft during pagination suppresses an obsolete notice', async () => {
+  for (const change of [f => {f.pr.head.sha = NEXT;}, f => {f.pr.state = 'closed';},
+    f => {f.pr.draft = true;}]) {
     const f = fixture(); const api = f.api;
     f.api = async route => {const result = await api(route); if (route.includes('/comments?')) change(f); return result;};
     assert.equal(await notify(f), false);

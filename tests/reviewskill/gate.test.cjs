@@ -15,10 +15,10 @@ function fixture({kind = 'automatic', body = '/approve review', author = 'mainta
     triggeringActor: 'maintainer', runId: '123', runAttempt: '1',
     eventName: kind === 'automatic' ? 'pull_request_target' : kind === 'manual' ? 'workflow_dispatch' : 'issue_comment',
     payload: {repository: {full_name: 'example/repo'}, action: kind === 'automatic' ? 'opened' : 'created',
-      number: 1, pull_request: {head: {sha: HEAD}}, issue: {number: 1, pull_request: {}},
+      number: 1, pull_request: {draft: false, head: {sha: HEAD}}, issue: {number: 1, pull_request: {}},
       comment: structuredClone(comment)}};
   const publicRepo = {full_name: 'example/repo', private: false, visibility: 'public'};
-  const pr = {number: 1, state: 'open', user: {login: author},
+  const pr = {number: 1, state: 'open', draft: false, user: {login: author},
     base: {repo: structuredClone(publicRepo)},
     head: {sha: HEAD, repo: {...publicRepo, full_name: 'outsider/fork'}}};
   const roles = {maintainer: 'maintain', outsider: 'read'};
@@ -53,6 +53,50 @@ test('automatic reviews require the PR author and event actor to have an allowed
   assert.equal((await admit(f)).allowed, false);
   f.pr.user.login = 'maintainer'; f.context.actor = 'outsider';
   assert.equal((await admit(f)).allowed, false);
+});
+
+test('automatic events skip live drafts and review them once ready', async () => {
+  for (const action of ['opened', 'reopened', 'synchronize', 'ready_for_review']) {
+    const f = fixture();
+    f.context.payload.action = action;
+    f.pr.draft = true;
+    const result = await admit(f);
+    assert.equal(result.allowed, false, action);
+    assert.match(result.reason, /draft/i);
+    assert.equal(result.receipt, undefined);
+  }
+  const f = fixture();
+  f.pr.draft = true;
+  f.context.payload.pull_request.draft = true;
+  assert.equal((await admit(f)).allowed, false);
+  f.pr.draft = false;
+  f.context.payload.action = 'ready_for_review';
+  assert.equal((await admit(f)).allowed, true);
+});
+
+test('returning to draft revokes queued automatic reviews and reruns', async () => {
+  const f = fixture();
+  const receipt = (await admit(f)).receipt;
+  f.pr.draft = true;
+  assert.equal((await admit({...f, receipt, phase: 'execute'})).allowed, false);
+  f.context.runAttempt = '2';
+  assert.equal((await admit({...f, receipt})).allowed, false);
+  assert.equal((await admit(f)).allowed, false);
+});
+
+test('maintainers can explicitly review drafts through commands or manual dispatch', async () => {
+  for (const request of [
+    {kind: 'command', body: '/review', author: 'maintainer'},
+    {kind: 'command', body: `/review ${HEAD}`, author: 'outsider'},
+    {kind: 'command', body: `/approve review ${HEAD}`, author: 'outsider'},
+    {kind: 'manual', author: 'outsider'}]) {
+    const f = fixture(request);
+    f.pr.draft = true;
+    const result = await admit(f);
+    assert.equal(result.allowed, true);
+    assert.equal(result.receipt.head, HEAD);
+    assert.equal((await admit({...f, receipt: result.receipt, phase: 'execute'})).allowed, true);
+  }
 });
 
 test('a maintainer command approves an outsider public fork at exactly one head', async () => {
