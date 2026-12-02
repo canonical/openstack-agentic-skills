@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ReviewWorkflowTests(unittest.TestCase):
-    def test_github_write_permissions_are_confined_to_the_approval_notice(self):
+    def test_github_write_permissions_are_confined_to_trusted_publication_jobs(self):
         lock = (ROOT / '.github/workflows/review.lock.yml').read_text()
         jobs = dict(re.findall(r'(?ms)^  ([a-z_]+):\n(.*?)(?=^  [a-z_]+:\n|\Z)',
                                lock[lock.index('jobs:\n') + len('jobs:\n'):]))
@@ -26,9 +26,14 @@ class ReviewWorkflowTests(unittest.TestCase):
                 self.assertIn('path: .review-notice', job)
                 self.assertIn('persist-credentials: false', job)
                 self.assertEqual(job.count("if: github.event_name == 'pull_request_target'"), 2)
+            elif name in {'safe_outputs', 'conclusion'}:
+                # Native gh-aw gives its publication and conclusion jobs the
+                # permissions required by enabled safe outputs, never the agent.
+                self.assertIn('pull-requests: write', job)
+                self.assertNotIn('OPENROUTER_API_KEY', job)
             else:
                 self.assertNotRegex(job, r'(?m)^\s+(?:contents|issues|pull-requests|actions|id-token): write', name)
-        self.assertEqual(len(re.findall(r'(?m)^\s+pull-requests: write', lock)), 1)
+        self.assertEqual(len(re.findall(r'(?m)^\s+pull-requests: write', lock)), 3)
         self.assertNotRegex(lock, r'(?m)^\s+(?:contents|issues|actions|id-token): write')
         manifest = json.loads(next(line.split(': ', 1)[1] for line in lock.splitlines()
                                    if line.startswith('# gh-aw-manifest: ')))
@@ -38,6 +43,22 @@ class ReviewWorkflowTests(unittest.TestCase):
             self.assertRegex(container['pinned_image'], r'@sha256:[0-9a-f]{64}$')
         self.assertNotIn('create_issue', lock)
         self.assertNotIn('add_comment', lock)
+
+    def test_reviews_are_pinned_to_the_admitted_target_and_are_not_staged(self):
+        lock = (ROOT / '.github/workflows/review.lock.yml').read_text()
+        config = json.loads(json.loads(re.search(
+            r'(?m)^          GH_AW_SAFE_OUTPUTS_HANDLER_CONFIG: (.+)$', lock)[1]))
+        for name in ['submit_pull_request_review', 'create_pull_request_review_comment']:
+            self.assertEqual(config[name]['target'], '${{ needs.pre_activation.outputs.review_number }}')
+            self.assertEqual(config[name]['commit_id'], '${{ needs.pre_activation.outputs.review_head }}')
+            self.assertNotEqual(config[name].get('staged'), True)
+        self.assertEqual(config['submit_pull_request_review']['allowed_events'], ['COMMENT'])
+        self.assertEqual(config['create_pull_request_review_comment']['max'], 10)
+        job = lock[lock.index('\n  safe_outputs:\n'):]
+        self.assertIn('      - pre_activation\n', job)
+        self.assertIn('review_head: "${{ steps.review_request.outputs.head }}"', lock)
+        self.assertIn('review_number: "${{ steps.review_request.outputs.number }}"', lock)
+        self.assertIn('GH_AW_SAFE_OUTPUTS_STAGED: ${{ needs.pre_activation.outputs.review_preparation_attempt != github.run_attempt }}', job)
 
     def test_incomplete_reports_have_a_read_only_handler_and_still_fail(self):
         lock = (ROOT / '.github/workflows/review.lock.yml').read_text()
