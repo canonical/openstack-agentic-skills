@@ -114,6 +114,21 @@ overrides and isolates each assessment's state. Private review remains
 unavailable here even when the standalone engine has an approved private
 route. Anonymous public GitHub API access can hit rate limits.
 
+The runner exports complete OpenCode session costs to gh-aw's standard
+`agent_usage.jsonl` artifact, including costs from rejected assessments and
+completed continuations. The daily guard uses these reported costs at 100 AI
+credits per USD; they are not reconciled provider billing. The Actions summary
+shows the total. Only numeric credit records are exported, with owner-only
+permissions; no prompts, responses or source enter the usage artifact.
+
+Every selected role must have a positive, finite session cost. Missing totals,
+timeouts without exported sessions, and zero costs (which OpenCode can use when
+pricing is unavailable) retain gh-aw's conservative per-run maximum estimate.
+A partial total is never published as the whole review's usage. Existing runs
+without accounting keep their estimates until they leave the rolling 24-hour
+window. The daily and per-run limits are unchanged; daily admission is a
+historical usage check, not a provider-side hard spending cap.
+
 All PR targets receive Maintainer alongside the five existing reviewers.
 Targets matching `stable/*` also receive shared backport requirements,
 using `main` as the source branch. Optional target-branch `.github/review-policy.yml`

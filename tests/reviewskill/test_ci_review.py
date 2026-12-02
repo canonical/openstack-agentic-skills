@@ -151,12 +151,14 @@ class CIReviewTests(unittest.TestCase):
             with self.subTest(status=status, check_only=check_only, raises=raises), tempfile.TemporaryDirectory() as tmp, \
                     patch.object(sys, 'argv', arguments + ['--report', str(Path(tmp)/'report.json')]
                                  + (['--check-only'] if check_only else [])), \
-                    patch.object(ci, 'execute', return_value=status), \
+                    patch.object(ci, 'execute', return_value=status) as execute, \
                     patch.dict(os.environ, {'GITHUB_RUN_ATTEMPT': '1', 'REVIEW_PREPARATION_ATTEMPT': '1'}), \
                     patch('subprocess.run', side_effect=subprocess.CalledProcessError(1, 'safeoutputs')
                           if raises else None) as submit:
                 (Path(tmp)/'report.json').write_text(json.dumps(complete_report()))
                 self.assertEqual(ci.main(), expected)
+                self.assertEqual(execute.call_args.kwargs['usage_report'],
+                                 Path('/tmp/gh-aw/agent/review-usage.jsonl'))
                 if status == 0 and not check_only:
                     self.assertEqual(submit.call_count, 1)
                     self.assertEqual(submit.call_args.args[0], ['safeoutputs', 'submit_pull_request_review', '.'])
@@ -496,20 +498,64 @@ runpy.run_path(ci_path, run_name='__main__')
             with self.assertRaisesRegex(ValueError, 'proxy'):
                 ci.runner.isolated_environment(Path(tmp)/'private', isolated=True, sensitive=True)
 
+    def test_usage_includes_rejected_assessments_and_requires_every_role_total(self):
+        for state in ('valid', 'rejected', 'missing', 'zero', 'negative', 'nan', 'infinity',
+                      'boolean', 'string', 'overflow', 'missing-role', 'duplicate-role'):
+            with self.subTest(state=state), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / 'assessment.json').write_text('{}')
+                results = [{'personality': role, 'model': 'fixture/model', 'status': 'valid',
+                            'artifact_dir': str(root), 'cost': 0.02,
+                            'error': 'DO_NOT_EXPORT_SOURCE'} for role in [*ci.runner.ROLES, 'maintainer']]
+                # Session totals include all completed continuations, not just the final message.
+                results[0]['cost'] = 0.07
+                if state == 'rejected':
+                    results[0].update(status='failed', failure_code='invalid_assessment',
+                                      error_type='ValueError')
+                invalid = {'zero': 0, 'negative': -1, 'nan': float('nan'),
+                           'infinity': float('inf'), 'boolean': True, 'string': '0.02', 'overflow': 1e308}
+                if state in invalid:
+                    results[0]['cost'] = invalid[state]
+                if state == 'missing': results[0].pop('cost')
+                if state == 'missing-role': results.pop()
+                if state == 'duplicate-role': results[-1] = results[0]
+                checked = {'unchanged': True, 'comparison_unchanged': True,
+                           'comparison': COMPARISON, 'expected_roles': [*ci.runner.ROLES, 'maintainer']}
+                usage = root / 'agent_usage.jsonl'
+                usage.write_text('STALE_ATTEMPT')
+                with patch.object(ci.runner, 'metadata', return_value=info()), \
+                        patch.object(ci.runner, 'review_pr', return_value=(results, checked)), \
+                        patch.dict(os.environ, {'OPENROUTER_API_KEY': 'synthetic-key'}):
+                    status = ci.execute('example/repo', '1', HEAD, 'public-default',
+                                        root / 'report.json', usage_report=usage)
+                if state in ('valid', 'rejected'):
+                    records = [json.loads(line) for line in usage.read_text().splitlines()]
+                    self.assertAlmostEqual(sum(record['ai_credits'] for record in records), 17)
+                    self.assertEqual(len(records), 6)
+                    self.assertEqual(set(records[0]), {'ai_credits'})
+                    self.assertNotIn('DO_NOT_EXPORT_SOURCE', usage.read_text())
+                    self.assertEqual(usage.stat().st_mode & 0o777, 0o600)
+                    self.assertEqual(status, int(state == 'rejected'))
+                else:
+                    self.assertFalse(usage.exists(), 'Incomplete usage must preserve the native fallback')
+
     def test_oversized_report_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             assessment = root / 'assessment.json'
             assessment.write_text(json.dumps({'summary': 'x' * ci.MAX_REPORT_BYTES}))
             results = [{'personality': role, 'model': 'fixture/model', 'status': 'valid',
-                        'artifact_dir': str(root)} for role in ci.runner.ROLES]
+                        'artifact_dir': str(root), 'cost': 0.02} for role in ci.runner.ROLES]
             with patch.object(ci.runner, 'metadata', return_value=info()), \
                     patch.object(ci.runner, 'review_pr', return_value=(results, {'unchanged': True, 'comparison_unchanged': True,
                                                                             'comparison': COMPARISON})), \
                     patch.dict(os.environ, {'OPENROUTER_API_KEY': 'synthetic-key'}):
                 with self.assertRaisesRegex(ci.ReportTooLarge, '128 KiB'):
-                    ci.execute('example/repo', '1', HEAD, 'public-default', root / 'report.json')
+                    ci.execute('example/repo', '1', HEAD, 'public-default', root / 'report.json',
+                               usage_report=root / 'review-usage.jsonl')
             self.assertFalse((root / 'report.json').exists())
+            usage = [json.loads(line) for line in (root / 'review-usage.jsonl').read_text().splitlines()]
+            self.assertEqual(sum(record['ai_credits'] for record in usage), 2 * len(ci.runner.ROLES))
 
 
 if __name__ == '__main__':
