@@ -107,6 +107,20 @@ class ReviewWorkflowTests(unittest.TestCase):
         self.assertLess(lock.index('id: redact_secrets'), lock.index('id: publish_review_report'))
         self.assertLess(lock.index('id: validate_recovery_envelopes'), lock.index('id: publish_review_report'))
 
+    def test_custom_usage_is_retained_and_exported_before_daily_accounting(self):
+        lock = (ROOT / '.github/workflows/review.lock.yml').read_text()
+        engine = (ROOT / '.github/workflows/shared/personality-engine.md').read_text()
+        self.assertIn('      - /tmp/gh-aw/agent/review-usage.jsonl', engine)
+        usage = next(step for step in re.split(r'(?m)^      - ', lock)
+                     if 'name: Record review AI credits\n' in step)
+        self.assertIn("steps.redact_secrets.outcome == 'success'", usage)
+        self.assertIn("steps.validate_recovery_envelopes.outcome == 'success'", usage)
+        self.assertIn("/.review-tooling/automation/review/usage.cjs'", usage)
+        self.assertNotIn('continue-on-error: true', usage)
+        self.assertLess(lock.index('id: parse-token-usage'), lock.index('id: record_review_usage'))
+        self.assertLess(lock.index('id: record_review_usage'), lock.index('collect_usage_artifact_files.sh'))
+        self.assertNotIn('GH_AW_WRITE_EMPTY_USAGE: "true"', lock)
+
     def test_prompt_sources_are_embedded_for_cross_repository_callers(self):
         lock = (ROOT / '.github/workflows/review.lock.yml').read_text()
         line = re.search(r'(?m)^          GH_AW_PROMPT_CONFIG: (.+)$', lock)

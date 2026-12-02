@@ -23,6 +23,7 @@ engine:
       defaults: [github.com, api.github.com, openrouter.ai]
     output-files:
       - /tmp/gh-aw/agent/review-report.json
+      - /tmp/gh-aw/agent/review-usage.jsonl
     execution:
       command-name: /tmp/gh-aw/review-venv/bin/python
       args: [.review-tooling/automation/review/run.py, --gh-aw-completion]

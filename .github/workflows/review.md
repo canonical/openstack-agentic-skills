@@ -27,7 +27,7 @@ on:
       uses: actions/checkout@v7.0.1
       with:
         repository: canonical/openstack-agentic-skills
-        ref: 1c3ed3de1a30ed7ecb79b836343488a3b4656306
+        ref: b79994ebc9ce06715d3f98a6480cc4e6fd9d0771
         path: .review-admission
         persist-credentials: false
     - name: Authorize and pin the review request
@@ -84,7 +84,7 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           repository: canonical/openstack-agentic-skills
-          ref: 1c3ed3de1a30ed7ecb79b836343488a3b4656306
+          ref: b79994ebc9ce06715d3f98a6480cc4e6fd9d0771
           path: .review-notice
           persist-credentials: false
       - name: Explain maintainer approval for contributor PRs
@@ -149,7 +149,7 @@ steps:
     uses: actions/checkout@v7.0.1
     with:
       repository: canonical/openstack-agentic-skills
-      ref: 1c3ed3de1a30ed7ecb79b836343488a3b4656306
+      ref: b79994ebc9ce06715d3f98a6480cc4e6fd9d0771
       path: .review-tooling
       persist-credentials: false
   - name: Prepare Python runtime
@@ -188,6 +188,14 @@ pre-agent-steps:
           core, phase: 'execute', receiptPath: process.env.RECEIPT_PATH
         });
 post-steps:
+  - name: Record review AI credits
+    id: record_review_usage
+    if: always() && steps.redact_secrets.outcome == 'success' && steps.validate_recovery_envelopes.outcome == 'success'
+    uses: actions/github-script@v9
+    with:
+      script: |
+        const usage = require(process.env.GITHUB_WORKSPACE + '/.review-tooling/automation/review/usage.cjs');
+        await usage.main({core});
   - name: Publish review report
     id: publish_review_report
     if: always() && steps.redact_secrets.outcome == 'success' && steps.validate_recovery_envelopes.outcome == 'success'

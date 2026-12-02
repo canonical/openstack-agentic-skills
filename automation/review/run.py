@@ -1,6 +1,7 @@
 """CI adapter for packet-only assessments and native gh-aw PR reviews."""
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -58,7 +59,33 @@ def preflight(url, head):
         raise runner.ReviewRefused('pr_head_changed', 'PR head does not match the requested revision')
 
 
-def execute(repository, number, head, profile, report, check_only=False):
+def write_usage(results, expected_roles, path):
+    """Publish complete OpenCode session totals, including rejected assessments."""
+    if (len(results) != len(expected_roles)
+            or {result['personality'] for result in results} != set(expected_roles)):
+        return
+    records = []
+    for result in results:
+        cost = result.get('cost')
+        # OpenCode can report zero when pricing is unavailable. It is not proof
+        # of free inference. Missing or partial totals keep gh-aw's maximum estimate.
+        if type(cost) not in (int, float) or not math.isfinite(cost) or cost <= 0:
+            return
+        credits = cost * 100  # gh-aw defines one AI credit as USD 0.01.
+        if not math.isfinite(credits):
+            return
+        records.append({'ai_credits': credits})
+    if not records or not math.isfinite(sum(record['ai_credits'] for record in records)):
+        return
+    private_directory(path.parent, exist_ok=True)
+    pending = path.with_suffix('.pending')
+    write_private(pending, ''.join(json.dumps(record) + '\n' for record in records))
+    pending.replace(path)
+
+
+def execute(repository, number, head, profile, report, check_only=False, usage_report=None):
+    if usage_report is not None and not check_only:
+        usage_report.unlink(missing_ok=True)
     url = target(repository, number, head, profile)
     preflight(url, head)
     if check_only:
@@ -85,6 +112,8 @@ def execute(repository, number, head, profile, report, check_only=False):
                                                public_only=True, expected_head=head, isolated=True,
                                                structured_output=True)
             expected_roles = checked.get('expected_roles', list(runner.ROLES))
+            if usage_report is not None:
+                write_usage(results, expected_roles, usage_report)
             complete = (checked.get('unchanged') is True
                         and checked.get('comparison_unchanged') is True
                         and checked.get('policy_unchanged', True) is True
@@ -233,6 +262,8 @@ def main():
     parser.add_argument('--head', default=os.environ.get('REVIEW_HEAD'))
     parser.add_argument('--profile', default=os.environ.get('REVIEW_PROFILE', 'public-default'))
     parser.add_argument('--report', type=Path, default=Path('/tmp/gh-aw/agent/review-report.json'))
+    parser.add_argument('--usage-report', type=Path,
+                        help='Write complete OpenCode costs as gh-aw AI credits')
     parser.add_argument('--check-only', action='store_true')
     parser.add_argument('--gh-aw-completion', action='store_true',
                         help='Publish the completed review through gh-aw safeoutputs')
@@ -240,6 +271,9 @@ def main():
     args = parser.parse_args()
     if not all((args.repository, args.number, args.head)):
         parser.error('Repository, PR number and expected head SHA are required')
+    usage_report = args.usage_report
+    if args.gh_aw_completion and usage_report is None:
+        usage_report = Path('/tmp/gh-aw/agent/review-usage.jsonl')
     status = None
     phase = 'review_execution'
     try:
@@ -248,7 +282,7 @@ def main():
             require_current_preparation()
         phase = 'review_execution'
         status = execute(args.repository, args.number, args.head, args.profile,
-                         args.report, args.check_only)
+                         args.report, args.check_only, usage_report=usage_report)
         if status == 0 and args.gh_aw_completion and not args.check_only:
             phase = 'completion_submission'
             for tool, payload in review_outputs(runner.read(args.report), args.repository, args.number, args.head):
