@@ -1,4 +1,4 @@
-"""Report-only CI adapter for the shared packet-only review engine."""
+"""CI adapter for packet-only assessments and native gh-aw PR reviews."""
 import argparse
 import json
 import os
@@ -8,6 +8,7 @@ import sys
 import subprocess
 import signal
 import tempfile
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'reviewskill/engine/tools'))
@@ -16,6 +17,7 @@ from artifacts import private_directory, write_private
 from routing_policy import visibility
 
 MAX_REPORT_BYTES = 128 * 1024
+MAX_INLINE_COMMENTS = 10
 
 
 class ReportTooLarge(ValueError):
@@ -129,6 +131,65 @@ def execute(repository, number, head, profile, report, check_only=False):
         os.environ.update(previous)
 
 
+def review_outputs(value, repository, number, head):
+    """Format validated assessments for gh-aw's buffered review publisher."""
+    roles = value.get('roles', [])
+    if (value.get('repository') != repository or value.get('pr') != int(number)
+            or value.get('head_sha') != head or value.get('complete') is not True
+            or value.get('head_unchanged') is not True or value.get('comparison_unchanged') is not True
+            or len(roles) != len(runner.ROLES)
+            or {r['personality'] for r in roles} != set(runner.ROLES)
+            or any(r['status'] != 'valid' or r['assessment']['head_sha'] != head
+                   or r['assessment']['personality'] != r['personality'] for r in roles)):
+        raise ValueError('Only a complete review of the admitted revision can be published')
+    labels = {'developer': 'Developer', 'sre': 'SRE', 'product-manager': 'Product Manager',
+              'security': 'Security', 'qa-tester': 'QA'}
+    verdicts = {'request_changes': 'Changes recommended', 'needs_more_evidence': 'More evidence needed',
+                'no_blocking_findings': 'No blocking findings'}
+    conclusions = {r['assessment']['conclusion'] for r in roles}
+    verdict = next(v for v in verdicts if v in conclusions)
+    url = f'https://github.com/{repository}'
+    lines = [f'Automated review of [{head[:12]}]({url}/commit/{head}).',
+             '', f"**{verdicts[verdict]}.**", '', '| Reviewer | Assessment | Findings |',
+             '| --- | --- | --- |']
+    findings = {}
+    for role in roles:
+        assessment = role['assessment']; label = labels[role['personality']]
+        lines.append(f"| {label} | {verdicts[assessment['conclusion']]} | {len(assessment['findings'])} |")
+        for finding in assessment['findings']:
+            key = tuple(finding[name] for name in ('path', 'side', 'line', 'title', 'trigger',
+                                                  'mechanism', 'consequence', 'evidence', 'verification_needed'))
+            if key not in findings:
+                findings[key] = {**finding, 'reviewers': []}
+            if label not in findings[key]['reviewers']:
+                findings[key]['reviewers'].append(label)
+            if finding['severity'] < findings[key]['severity']:
+                findings[key]['severity'] = finding['severity']
+    ordered = sorted(findings.values(), key=lambda f: (f['severity'], f['path'], f['line'], f['side']))
+    comments = []
+    if ordered:
+        lines += ['', 'Findings (model recommendations requiring human review):', '']
+    for finding in ordered:
+        title = f"[{finding['severity']}] {finding['title']}"
+        revision = head if finding['side'] == 'head' else value['merge_base_sha']
+        link = f"{url}/blob/{revision}/{quote(finding['path'], safe='/')}#L{finding['line']}"
+        reviewers = ', '.join(finding['reviewers'])
+        lines.append(f"- **{title}** — [{finding['path']}:{finding['line']}]({link}) ({reviewers}). "
+                     + finding['consequence'])
+        body = (f"**{title}**\n\n{finding['trigger']} {finding['mechanism']}\n\n"
+                f"{finding['consequence']}\n\nSuggested verification: {finding['verification_needed']}"
+                f"\n\n_Reported by {reviewers}; static inspection, not reproduced._")
+        if len(comments) < MAX_INLINE_COMMENTS:
+            comments.append(('create_pull_request_review_comment', {
+                'pull_request_number': int(number), 'path': finding['path'], 'line': finding['line'],
+                'side': 'RIGHT' if finding['side'] == 'head' else 'LEFT', 'body': body}))
+    lines += ['', 'PR code and tests were not executed. Findings require human review.']
+    # Buffer the summary first so a later staging failure cannot leave only
+    # inline comments. Native gh-aw submits the buffered body and comments together.
+    return [('submit_pull_request_review', {'pull_request_number': int(number), 'event': 'COMMENT',
+                                            'body': '\n'.join(lines)}), *comments]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repository', default=os.environ.get('REVIEW_REPOSITORY'))
@@ -138,7 +199,7 @@ def main():
     parser.add_argument('--report', type=Path, default=Path('/tmp/gh-aw/agent/review-report.json'))
     parser.add_argument('--check-only', action='store_true')
     parser.add_argument('--gh-aw-completion', action='store_true',
-                        help='Submit the report-only terminal signal through gh-aw safeoutputs')
+                        help='Publish the completed review through gh-aw safeoutputs')
     parser.add_argument('workflow_prompt', nargs='?', help=argparse.SUPPRESS)
     args = parser.parse_args()
     if not all((args.repository, args.number, args.head)):
@@ -154,9 +215,10 @@ def main():
                          args.report, args.check_only)
         if status == 0 and args.gh_aw_completion and not args.check_only:
             phase = 'completion_submission'
-            subprocess.run(
-                ['safeoutputs', 'noop', json.dumps({'message': 'Review report written; findings are in the report artifact.'})],
-                check=True, capture_output=True)
+            for tool, payload in review_outputs(runner.read(args.report), args.repository, args.number, args.head):
+                # Stdin avoids argv size limits and keeps model text out of process arguments.
+                subprocess.run(['safeoutputs', tool, '.'], input=json.dumps(payload), text=True,
+                               check=True, capture_output=True, timeout=60)
     except Exception as error:
         # Provider responses and source-bearing exceptions must stay out of logs.
         print(f'Review failed during {phase} ({type(error).__name__}); no successful review claimed.',

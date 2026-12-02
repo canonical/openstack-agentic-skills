@@ -33,24 +33,88 @@ def info(private=False):
             'head': {'sha': HEAD, 'repo': {'private': private}}}
 
 
+def complete_report():
+    return {'repository': 'example/repo', 'pr': 1, **COMPARISON,
+            'complete': True, 'head_unchanged': True, 'comparison_unchanged': True,
+            'roles': [{'personality': role, 'model': 'fixture/model', 'status': 'valid',
+                       'assessment': {'head_sha': HEAD, 'personality': role,
+                                      'conclusion': 'no_blocking_findings', 'summary': 'Fixture',
+                                      'findings': []}} for role in ci.runner.ROLES]}
+
+
 class CIReviewTests(unittest.TestCase):
+    def test_review_summary_and_inline_findings_preserve_verdict_locations_and_roles(self):
+        value = complete_report()
+        finding = {'severity': 'P2', 'path': 'src/change.py', 'line': 12, 'side': 'head',
+                   'title': 'A concrete defect', 'trigger': 'On this input',
+                   'mechanism': 'The new branch skips validation', 'consequence': 'The request fails',
+                   'evidence': 'Pinned source', 'verification_needed': 'Exercise the failing input'}
+        value['roles'][0]['assessment'].update(conclusion='request_changes', findings=[finding])
+        value['roles'][1]['assessment']['findings'] = [dict(finding)]
+        value['roles'][2]['assessment']['findings'] = [{**finding, 'side': 'base', 'line': 7,
+                                                     'title': 'A deleted-line defect', 'severity': 'P3'}]
+        value['roles'][3]['assessment']['findings'] = [{**finding, 'mechanism': 'Another failure mechanism'}]
+        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD)
+        tool, summary = outputs[0]
+        self.assertEqual(tool, 'submit_pull_request_review')
+        self.assertEqual(summary['event'], 'COMMENT')
+        self.assertIn('Changes recommended', summary['body'])
+        self.assertIn('A concrete defect', summary['body'])
+        self.assertIn('A deleted-line defect', summary['body'])
+        self.assertIn('PR code and tests were not executed', summary['body'])
+        self.assertEqual(len(outputs), 4)  # Only identical findings share an inline comment.
+        self.assertEqual([(v['path'], v['line'], v['side']) for _, v in outputs[1:]],
+                         [('src/change.py', 12, 'RIGHT'), ('src/change.py', 12, 'RIGHT'),
+                          ('src/change.py', 7, 'LEFT')])
+        self.assertIn('Developer, SRE', outputs[1][1]['body'])
+        self.assertIn('Exercise the failing input', outputs[1][1]['body'])
+        self.assertIn('Another failure mechanism', outputs[2][1]['body'])
+        self.assertTrue(all(v['pull_request_number'] == 1 for _, v in outputs))
+
+    def test_review_output_limits_keep_all_findings_in_the_summary(self):
+        value = complete_report()
+        value['roles'][0]['assessment']['findings'] = [
+            {'severity': 'P3', 'path': 'change.py', 'line': i+1, 'side': 'head',
+             'title': f'Finding {i}', 'trigger': 'Fixture', 'mechanism': 'Fixture',
+             'consequence': 'Fixture', 'evidence': 'Fixture', 'verification_needed': 'Fixture'}
+            for i in range(12)]
+        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD)
+        self.assertEqual(len(outputs), 11)
+        self.assertIn('Finding 11', outputs[0][1]['body'])
+
+    def test_review_output_rejects_incomplete_mismatched_and_duplicate_role_reports(self):
+        for mutate in [lambda v: v.update(complete=False), lambda v: v.update(head_sha='b'*40),
+                       lambda v: v.update(repository='other/repo'), lambda v: v.update(pr=2),
+                       lambda v: v.update(comparison_unchanged=False),
+                       lambda v: v['roles'][0].update(status='failed'),
+                       lambda v: v['roles'].append(v['roles'][0]),
+                       lambda v: v['roles'][0]['assessment'].update(head_sha='b'*40)]:
+            value = complete_report(); mutate(value)
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                ci.review_outputs(value, 'example/repo', '1', HEAD)
+
     def test_workflow_completion_requires_a_successful_review_and_submission(self):
         arguments = ['review', '--repository', 'example/repo', '--number', '1',
                      '--head', HEAD, '--gh-aw-completion']
         for status, check_only, raises, expected in (
                 (0, False, False, 0), (1, False, False, 1),
                 (0, True, False, 0), (0, False, True, 1)):
-            with self.subTest(status=status, check_only=check_only, raises=raises), \
-                    patch.object(sys, 'argv', arguments + (['--check-only'] if check_only else [])), \
+            with self.subTest(status=status, check_only=check_only, raises=raises), tempfile.TemporaryDirectory() as tmp, \
+                    patch.object(sys, 'argv', arguments + ['--report', str(Path(tmp)/'report.json')]
+                                 + (['--check-only'] if check_only else [])), \
                     patch.object(ci, 'execute', return_value=status), \
                     patch.dict(os.environ, {'GITHUB_RUN_ATTEMPT': '1', 'REVIEW_PREPARATION_ATTEMPT': '1'}), \
                     patch('subprocess.run', side_effect=subprocess.CalledProcessError(1, 'safeoutputs')
                           if raises else None) as submit:
+                (Path(tmp)/'report.json').write_text(json.dumps(complete_report()))
                 self.assertEqual(ci.main(), expected)
                 if status == 0 and not check_only:
-                    submit.assert_called_once_with(
-                        ['safeoutputs', 'noop', json.dumps({'message': 'Review report written; findings are in the report artifact.'})],
-                        check=True, capture_output=True)
+                    self.assertEqual(submit.call_count, 1)
+                    self.assertEqual(submit.call_args.args[0], ['safeoutputs', 'submit_pull_request_review', '.'])
+                    payload = json.loads(submit.call_args.kwargs['input'])
+                    self.assertEqual(payload['event'], 'COMMENT')
+                    self.assertEqual(payload['pull_request_number'], 1)
+                    self.assertIn(HEAD, payload['body'])
                 else:
                     submit.assert_not_called()
 
@@ -87,7 +151,7 @@ class CIReviewTests(unittest.TestCase):
     def test_completion_submission_failure_preserves_the_assessment_report(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp)/'report.json'
-            original = {'complete': True, 'roles': [{'personality': 'developer', 'status': 'valid'}]}
+            original = complete_report()
             report.write_text(json.dumps(original))
             arguments = ['review', '--repository', 'example/repo', '--number', '1',
                          '--head', HEAD, '--report', str(report), '--gh-aw-completion']
@@ -179,6 +243,8 @@ runpy.run_path(ci_path, run_name='__main__')
                                               ('2', '1', False), ('2', '', False), ('invalid', '1', False)):
             with self.subTest(attempt=attempt, activation=activation), tempfile.TemporaryDirectory() as tmp:
                 report = Path(tmp)/'report.json'
+                if allowed:
+                    report.write_text(json.dumps(complete_report()))
                 arguments = ['review', '--repository', 'example/repo', '--number', '1',
                              '--head', HEAD, '--report', str(report), '--gh-aw-completion']
                 log = io.StringIO()
