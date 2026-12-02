@@ -35,6 +35,26 @@ class PrivateReviewTests(unittest.TestCase):
                     runner.review_pr('https://github.com/example/repo/pull/1', Path(tmp)/'review',
                                      roles=['developer'])
 
+    def test_private_policy_selected_routes_are_checked_before_pr_source_collection(self):
+        config = runner.configuration()
+        local = runner.configuration(ROOT/'config/local.example.json')['models']['granite-local']
+        config['models']['granite-local'] = local
+        config['roles'] = {role: 'granite-local' for role in runner.ROLES}
+        config['personalities']['release-owner'] = {**config['personalities']['maintainer'],
+                                                   'label': 'Release owner'}
+        info = {'base': {'sha': 'b'*40, 'repo': {'private': True}},
+                'head': {'sha': 'a'*40, 'repo': {'private': True}}}
+        for extra in ['maintainer', 'release-owner']:
+            with self.subTest(extra=extra), tempfile.TemporaryDirectory() as tmp, \
+                    patch.object(runner, 'metadata', return_value=info), \
+                    patch.object(runner, 'policy_metadata', create=True,
+                                 return_value={'config': {'additional_roles': [extra]}}) as policy, \
+                    patch.object(runner, 'prepare', side_effect=AssertionError('Private source collected')) as collect:
+                with self.assertRaisesRegex(ValueError, 'approved'):
+                    runner.review_pr('https://github.com/example/repo/pull/1', Path(tmp)/'review', config)
+                policy.assert_called_once()
+                collect.assert_not_called()
+
     def test_retained_bug_evidence_is_owner_only_under_permissive_umask(self):
         # Use a real, schema-valid fixture without any model calls.
         packet = evaluation_runtime.packet_for('BT005')

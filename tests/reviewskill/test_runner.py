@@ -41,6 +41,34 @@ class RunnerTests(unittest.TestCase):
         self.assertIn(json.dumps(packet, ensure_ascii=False), text)
         self.assertNotIn('Expected judgments', text)
 
+    def test_pr_response_schema_binds_head_inventory_and_finding_paths(self):
+        packet = {'head_sha': 'a'*40, 'files': [{'path': 'src/a.py'}, {'path': 'src/b.py'}]}
+        _, _, schema = runner.payload('pr-review', packet, 'security')
+        self.assertEqual(schema['properties']['head_sha'], {'enum': ['a'*40]})
+        inventory = schema['properties']['reviewed_files']
+        self.assertEqual(inventory['items'], {'enum': ['src/a.py', 'src/b.py']})
+        self.assertEqual(inventory['minItems'], 2)
+        self.assertEqual(inventory['maxItems'], 2)
+        self.assertTrue(inventory['uniqueItems'])
+        self.assertEqual(schema['properties']['findings']['items']['properties']['path'],
+                         {'enum': ['src/a.py', 'src/b.py']})
+        valid = {'head_sha': 'a'*40, 'personality': 'security',
+                 'conclusion': 'no_blocking_findings', 'summary': 'Fixture', 'findings': [],
+                 'reviewed_files': ['src/a.py', 'src/b.py'], 'security_notes': [],
+                 'missing_context': [], 'verification_boundary': 'Fixture'}
+        runner.Draft202012Validator(schema).validate(valid)
+        for change in ['head', 'missing', 'extra', 'duplicate']:
+            bad = copy.deepcopy(valid)
+            if change == 'head': bad['head_sha'] = 'b'*40
+            if change == 'missing': bad['reviewed_files'] = ['src/a.py']
+            if change == 'extra': bad['reviewed_files'] = ['src/a.py', 'src/b.py', 'src/c.py']
+            if change == 'duplicate': bad['reviewed_files'] = ['src/a.py', 'src/a.py']
+            with self.subTest(change=change), self.assertRaises(ValidationError):
+                runner.Draft202012Validator(schema).validate(bad)
+        _, _, empty = runner.payload('pr-review', {'head_sha': 'a'*40, 'files': []}, 'security')
+        self.assertEqual(empty['properties']['reviewed_files']['maxItems'], 0)
+        self.assertEqual(empty['properties']['findings']['maxItems'], 0)
+
     def test_hidden_sentinel_never_enters_payload(self):
         packet = evaluation_runtime.packet_for('BT007')
         with tempfile.TemporaryDirectory() as tmp:
@@ -338,8 +366,11 @@ class RunnerTests(unittest.TestCase):
             if mutation == 'side': bad['findings'][0]['side'] = 'head'
             if mutation == 'head': bad['head_sha'] = 'b'*40
             if mutation == 'inventory': bad['reviewed_files'] = []
-            with self.subTest(mutation=mutation), self.assertRaises((ValueError,ValidationError)):
+            with self.subTest(mutation=mutation), self.assertRaises((ValueError,ValidationError)) as caught:
                 runner.validate_assessment(bad,'pr-review',packet,'developer',schema)
+            expected = {'line': 'finding_location_invalid', 'side': 'finding_location_invalid',
+                        'head': 'head_mismatch', 'inventory': 'file_inventory_mismatch'}
+            self.assertEqual(getattr(caught.exception, 'code', None), expected[mutation])
 
     def test_new_models_forward_endpoint_restrictions_without_changing_controls(self):
         config = runner.configuration()

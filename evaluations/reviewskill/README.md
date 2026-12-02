@@ -5,6 +5,12 @@ suite is not installed with the skill and contains no second copy of its runner.
 Cases, references, schemas and scoring belong here; model assessment and prompt
 construction use the owning engine.
 
+`cases/maintainer/scenarios.json` adds clean, adapted, explained and unknown
+backport scenarios without changing historical bug-triage matrices. Native
+Git tests exercise their mechanical expectations through the shared engine.
+Review expectations still require model assessment and human grading; they
+are not model-quality scores established by the Git tests.
+
 Run these commands from the repository root:
 
 ```sh

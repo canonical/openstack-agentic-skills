@@ -1,0 +1,38 @@
+[
+  {
+    "id": "MPR001",
+    "description": "Clean cherry-pick with verified source",
+    "candidate_content": "new\n",
+    "source_available": true,
+    "rationale": "",
+    "expected_git_status": "clean",
+    "review_expectation": "Do not request adaptation rationale for a clean pick."
+  },
+  {
+    "id": "MPR002",
+    "description": "Adaptation with a documented stable-branch reason",
+    "candidate_content": "stable-compatible\n",
+    "source_available": true,
+    "rationale": "Use the older stable API; the upstream API is unavailable on this branch.",
+    "expected_git_status": "adapted",
+    "review_expectation": "Assess the explanation and validation; adaptation alone is not a policy violation."
+  },
+  {
+    "id": "MPR003",
+    "description": "Adaptation without its required rationale",
+    "candidate_content": "stable-compatible\n",
+    "source_available": true,
+    "rationale": "",
+    "expected_git_status": "adapted",
+    "review_expectation": "Report the missing adaptation rationale in policy_findings without a fabricated source location."
+  },
+  {
+    "id": "MPR004",
+    "description": "Unresolvable claimed source",
+    "candidate_content": "new\n",
+    "source_available": false,
+    "rationale": "",
+    "expected_git_status": "unknown",
+    "review_expectation": "Request missing provenance; do not assert that the cherry-pick was modified."
+  }
+]

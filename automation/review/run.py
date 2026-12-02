@@ -84,9 +84,12 @@ def execute(repository, number, head, profile, report, check_only=False):
             results, checked = runner.review_pr(url, Path(directory) / 'evidence',
                                                public_only=True, expected_head=head, isolated=True,
                                                structured_output=True)
+            expected_roles = checked.get('expected_roles', list(runner.ROLES))
             complete = (checked.get('unchanged') is True
-                        and checked.get('comparison_unchanged') is True and len(results) == len(runner.ROLES)
-                        and {r['personality'] for r in results} == set(runner.ROLES)
+                        and checked.get('comparison_unchanged') is True
+                        and checked.get('policy_unchanged', True) is True
+                        and len(results) == len(expected_roles)
+                        and {r['personality'] for r in results} == set(expected_roles)
                         and all(r['status'] == 'valid' for r in results))
             roles = []
             for result in results:
@@ -98,6 +101,9 @@ def execute(repository, number, head, profile, report, check_only=False):
                     # from model text or exception messages containing source data.
                     role['failure'] = {'code': result.get('failure_code', 'unclassified_failure'),
                                        'exception_type': result.get('error_type', 'UnknownError')}
+                    validation = result.get('validation_code')
+                    if isinstance(validation, str) and validation in runner.ASSESSMENT_CODES:
+                        role['failure']['validation_code'] = validation
                     status = result.get('provider_http_status')
                     if type(status) is int and 400 <= status <= 599:
                         role['failure']['http_status'] = status
@@ -113,6 +119,15 @@ def execute(repository, number, head, profile, report, check_only=False):
                      'current_comparison': checked.get('current_comparison'), 'roles': roles,
                      'verification_boundary': 'Model inspection of a pinned source packet; '
                      'PR code and tests were not executed. Findings require human review.'}
+            if 'expected_roles' in checked:
+                value['expected_roles'] = expected_roles
+                value['policy_unchanged'] = checked.get('policy_unchanged')
+            for key in ['repository_policy', 'policy_rules']:
+                if key in checked:
+                    value[key] = checked[key]
+            if 'maintainer_checks' in checked:
+                value['maintainer_checks'] = [{k: v for k, v in check.items() if k != 'message'}
+                                               for check in checked['maintainer_checks']]
             content = json.dumps(value, indent=2, ensure_ascii=False) + '\n'
             if len(content.encode()) > MAX_REPORT_BYTES:
                 raise ReportTooLarge('Report exceeds 128 KiB; refusing artifact publication')
@@ -122,6 +137,8 @@ def execute(repository, number, head, profile, report, check_only=False):
                 if role['status'] != 'valid':
                     failure = role['failure']
                     detail = failure['exception_type']
+                    if 'validation_code' in failure:
+                        detail += ', ' + failure['validation_code']
                     if 'http_status' in failure:
                         detail += f", HTTP {failure['http_status']}"
                     print(f"{role['personality']}: {failure['code']} ({detail})", file=sys.stderr)
@@ -134,16 +151,20 @@ def execute(repository, number, head, profile, report, check_only=False):
 def review_outputs(value, repository, number, head):
     """Format validated assessments for gh-aw's buffered review publisher."""
     roles = value.get('roles', [])
+    entries = runner.registry()
+    expected = value.get('expected_roles', list(runner.ROLES))
     if (value.get('repository') != repository or value.get('pr') != int(number)
             or value.get('head_sha') != head or value.get('complete') is not True
             or value.get('head_unchanged') is not True or value.get('comparison_unchanged') is not True
-            or len(roles) != len(runner.ROLES)
-            or {r['personality'] for r in roles} != set(runner.ROLES)
+            or value.get('policy_unchanged', True) is not True
+            or len(set(expected)) != len(expected) or not set(runner.ROLES) <= set(expected)
+            or any(r not in entries or 'pr-review' not in entries[r]['tasks'] for r in expected)
+            or len(roles) != len(expected)
+            or {r['personality'] for r in roles} != set(expected)
             or any(r['status'] != 'valid' or r['assessment']['head_sha'] != head
                    or r['assessment']['personality'] != r['personality'] for r in roles)):
         raise ValueError('Only a complete review of the admitted revision can be published')
-    labels = {'developer': 'Developer', 'sre': 'SRE', 'product-manager': 'Product Manager',
-              'security': 'Security', 'qa-tester': 'QA'}
+    labels = {r: definition['label'] for r, definition in entries.items()}
     verdicts = {'request_changes': 'Changes recommended', 'needs_more_evidence': 'More evidence needed',
                 'no_blocking_findings': 'No blocking findings'}
     conclusions = {r['assessment']['conclusion'] for r in roles}
@@ -153,9 +174,22 @@ def review_outputs(value, repository, number, head):
              '', f"**{verdicts[verdict]}.**", '', '| Reviewer | Assessment | Findings |',
              '| --- | --- | --- |']
     findings = {}
+    policy_findings = []
     for role in roles:
         assessment = role['assessment']; label = labels[role['personality']]
-        lines.append(f"| {label} | {verdicts[assessment['conclusion']]} | {len(assessment['findings'])} |")
+        count = len(assessment['findings']) + len(assessment.get('policy_findings', []))
+        lines.append(f"| {label} | {verdicts[assessment['conclusion']]} | {count} |")
+        for finding in assessment.get('policy_findings', []):
+            checks = {c['id']: c for c in value.get('maintainer_checks', [])}
+            if (finding['rule_id'] not in value.get('policy_rules', {})
+                    or not set(finding['check_ids']) <= set(checks)):
+                raise ValueError('Policy findings must cite collected rules and checks')
+            refs = []
+            for identifier in finding['check_ids']:
+                check = checks[identifier]; revision = check.get('sha', check.get('candidate', head))
+                refs.append(f'[{identifier}]({url}/commit/{revision})')
+            policy_findings.append(f"- **{finding['summary']}** ({label}; `{finding['rule_id']}`). "
+                                   + finding['recommendation'] + ' Evidence: ' + ', '.join(refs) + '.')
         for finding in assessment['findings']:
             key = tuple(finding[name] for name in ('path', 'side', 'line', 'title', 'trigger',
                                                   'mechanism', 'consequence', 'evidence', 'verification_needed'))
@@ -184,6 +218,8 @@ def review_outputs(value, repository, number, head):
                 'pull_request_number': int(number), 'path': finding['path'], 'line': finding['line'],
                 'side': 'RIGHT' if finding['side'] == 'head' else 'LEFT', 'body': body}))
     lines += ['', 'PR code and tests were not executed. Findings require human review.']
+    if policy_findings:
+        lines[-2:-2] = ['', 'Repository policy:', '', *policy_findings]
     # Buffer the summary first so a later staging failure cannot leave only
     # inline comments. Native gh-aw submits the buffered body and comments together.
     return [('submit_pull_request_review', {'pull_request_number': int(number), 'event': 'COMMENT',

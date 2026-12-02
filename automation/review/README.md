@@ -1,7 +1,7 @@
 # Reusable PR reviews
 
 The central [workflow](../../.github/workflows/review.md) calls the existing
-five-role OpenCode engine through [run.py](run.py). Consumer repositories
+OpenCode engine through [run.py](run.py). Consumer repositories
 need only a reusable-workflow caller and an `OPENROUTER_API_KEY` secret.
 Models inspect a pinned source packet; they cannot run tools or PR code.
 The compiled workflow embeds its prompt sources, so consumers do not need
@@ -51,8 +51,9 @@ comments or labels.
 
 `public-default` uses the centrally pinned engine configuration. CI requests
 strict JSON Schema output and requires routing to providers that support
-the requested parameters. Local schema, source-reference and completion
-checks still apply to every response. Public fork PRs are supported when
+the requested parameters. The response schema binds the pinned head, allowed finding paths and complete
+changed-file inventory. Local schema, source-reference and completion checks
+still apply to every response. Public fork PRs are supported when
 both repositories have affirmative public metadata. Private, internal, missing-head and unknown-visibility PRs are
 rejected before source collection. The runner checks the requested head
 before collection and detects a head moving during collection. Reports
@@ -66,9 +67,10 @@ Findings still require human review.
 The authoritative report is `review-report.json` in the artifact named
 `review-report-RUN_ID-RUN_ATTEMPT`, capped at 128 KiB. Publication must
 succeed for the job to pass. Failed roles include a failure code and
-exception class in the report and logs, with numeric HTTP status codes
-for provider errors. Raw exception messages and model responses remain in
-temporary evidence. Failures before role results are assembled retain a
+exception class in the report and logs, with source-free validation codes
+(such as `file_inventory_mismatch` or `finding_location_invalid`) and numeric
+HTTP status codes for provider errors. Raw exception messages and model
+responses stay in temporary evidence and are deleted during CI cleanup. Failures before role results are assembled retain a
 small failure report, including an HTTP status when available. Expected
 refusals use `pr_head_changed`, `pr_visibility_rejected`,
 `provider_credentials_missing` or `packet_too_large`; these still fail the
@@ -111,6 +113,13 @@ in model prompts. The runner removes other credentials and config
 overrides and isolates each assessment's state. Private review remains
 unavailable here even when the standalone engine has an approved private
 route. Anonymous public GitHub API access can hit rate limits.
+
+All PR targets receive Maintainer alongside the five existing reviewers.
+Targets matching `stable/*` also receive shared backport requirements,
+using `main` as the source branch. Optional target-branch `.github/review-policy.yml`
+overrides the central defaults and can add registered roles. See
+[repository policy](../../reviewskill/engine/docs/repository-policy.md).
+Policy findings appear in the main review; source defects can appear inline.
 
 Compile with `gh aw` v1.2.2:
 

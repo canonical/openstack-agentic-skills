@@ -27,7 +27,7 @@ class QATests(unittest.TestCase):
         self.assertEqual(set(runner.configuration()['roles']),expected)
         self.assertEqual(runner.configuration()['roles']['qa-tester'],'deepseek-v4-flash')
         for task in ['bug-triage','pr-review']:
-            self.assertEqual(set(runner.schema_for(task,'qa-tester')['properties']['personality']['enum']),expected)
+            self.assertEqual(runner.schema_for(task,'qa-tester')['properties']['personality']['enum'], ['qa-tester'])
 
     def test_both_tasks_embed_only_common_qa_task_schema_and_packet(self):
         for task in ['bug-triage','pr-review']:

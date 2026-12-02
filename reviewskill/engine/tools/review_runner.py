@@ -20,14 +20,28 @@ from urllib.parse import urlsplit
 
 from jsonschema import Draft202012Validator, ValidationError
 
-from pr_evidence import ReviewRefused, comparison, metadata, prepare
+from pr_evidence import ReviewRefused, comparison, metadata, prepare, recheck_policy, policy_metadata
+from personality_registry import registry, default_roles, role_model
 from opencode_server import private_server, verify_local_provider, verify_hosted_route
 from assessment import check_evidence_refs
 from evidence_version import version_identity, version_lines, finding_link
 from lifecycle import STOP, check_stop, request_stop
 
 ROOT = Path(__file__).resolve().parents[1]
-ROLES = ("developer", "sre", "product-manager", "security", "qa-tester")
+ASSESSMENT_CODES = frozenset({'schema_mismatch', 'personality_mismatch', 'case_mismatch',
+                             'head_mismatch', 'file_inventory_mismatch', 'finding_location_invalid',
+                             'policy_reference_invalid', 'adaptation_evidence_missing'})
+
+
+class AssessmentError(ValueError):
+    """A validation failure with a source-free diagnostic identity."""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+ROLES = default_roles()
 PROFILES = (*ROLES, "baseline")
 VARIANTS = ("current", "common-only", "json-instance-v1", "qa-ledger-v1")
 QA_LEDGER_INSTRUCTION = (
@@ -62,7 +76,11 @@ def digest(data):
 
 
 def configuration(path=None):
-    return read(path or ROOT / "config/review.json")
+    value = read(path or ROOT / "config/review.json")
+    registry(value)
+    if 'roles' not in value:
+        value['roles'] = {r: registry(value)[r]['model'] for r in default_roles(value)}
+    return value
 
 
 def model_settings(name, config):
@@ -75,12 +93,20 @@ def model_settings(name, config):
     raise ValueError("Unknown model; add explicit limits/settings to config/review.json")
 
 
-def schema_for(task, personality):
+def schema_for(task, personality, config=None):
     file = ROOT / ("schemas/assessment.schema.json" if task == "bug-triage"
                    else "runtime/schemas/pr-assessment.schema.json")
     schema = read(file)
     if personality == "baseline":
         schema["properties"]["personality"] = {"const": "baseline"}
+    else:
+        entries = registry(config)
+        if personality not in entries or task not in entries[personality]['tasks']:
+            raise ValueError('Personality does not support this task')
+        schema['properties']['personality'] = {'enum': [personality]}
+        if task == 'pr-review' and entries[personality].get('policy_findings'):
+            schema['properties']['policy_findings'] = read(ROOT / 'runtime/schemas/policy-findings.schema.json')
+            schema['required'].append('policy_findings')
     return schema
 
 
@@ -94,10 +120,10 @@ def packet_for(case_id, cases_root=None):
     return packet
 
 
-def payload(task, packet, personality, variant="current"):
+def payload(task, packet, personality, variant="current", config=None):
     if task not in ("bug-triage", "pr-review"):
         raise ValueError("Unknown task")
-    if personality not in PROFILES or variant not in VARIANTS:
+    if personality not in (*registry(config), 'baseline') or variant not in VARIANTS:
         raise ValueError("Unknown personality/profile or prompt variant")
     if variant == "qa-ledger-v1" and personality != "qa-tester":
         raise ValueError("qa-ledger-v1 requires the QA Tester personality")
@@ -107,9 +133,24 @@ def payload(task, packet, personality, variant="current"):
         raise ValueError("baseline requires common-only; it is a control, not a personality")
     sources = [ROOT / "personalities/common.md"]
     if personality != "baseline":
-        sources.append(ROOT / "personalities" / (personality + ".md"))
+        prompt = ROOT / registry(config)[personality]['prompt']
+        if not prompt.resolve().is_relative_to((ROOT / 'personalities').resolve()):
+            raise ValueError('Personality prompt escapes the installed directory')
+        sources.append(prompt)
     sources.append(ROOT / "tasks" / (task + ".md"))
-    schema = schema_for(task, personality)
+    schema = schema_for(task, personality, config)
+    if task == 'pr-review':
+        if 'head_sha' in packet:
+            schema['properties']['head_sha'] = {'enum': [packet['head_sha']]}
+        if 'files' in packet:
+            paths = sorted(f['path'] for f in packet['files'])
+            inventory = schema['properties']['reviewed_files']
+            inventory.update(minItems=len(paths), maxItems=len(paths))
+            if paths:
+                inventory['items'] = {'enum': paths}
+                schema['properties']['findings']['items']['properties']['path'] = {'enum': paths}
+            else:
+                schema['properties']['findings']['maxItems'] = 0
     text = f"Task: {task}; supplied personality/profile: {personality}.\n\n"
     for path in sources:
         text += "## " + path.relative_to(ROOT).as_posix() + "\n" + path.read_text() + "\n\n"
@@ -274,22 +315,30 @@ def runtime_config(settings, sensitive=False, schema=None):
 def validate_assessment(value, task, packet, personality, schema):
     Draft202012Validator(schema).validate(value)
     if value["personality"] != personality:
-        raise ValueError("Returned personality does not match request")
+        raise AssessmentError('personality_mismatch', "Returned personality does not match request")
     if task == "bug-triage":
         if value["case_id"] != packet["case_id"]:
-            raise ValueError("Returned case id does not match packet")
+            raise AssessmentError('case_mismatch', "Returned case id does not match packet")
         check_evidence_refs(value, {e["id"] for e in packet["evidence"]})
     else:
         if value["head_sha"] != packet["head_sha"]:
-            raise ValueError("Returned head does not match pinned PR")
+            raise AssessmentError('head_mismatch', "Returned head does not match pinned PR")
         changed = {f["path"]: f for f in packet["files"]}
         if set(value["reviewed_files"]) != set(changed):
-            raise ValueError("Review does not account for the complete changed-file inventory")
+            raise AssessmentError('file_inventory_mismatch', "Review does not account for the complete changed-file inventory")
         for finding in value["findings"]:
             entry = changed.get(finding["path"])
             blob = (entry or {}).get(finding["side"])
             if not blob or not 1 <= finding["line"] <= blob.get("line_count", 0):
-                raise ValueError("Finding location is not a valid changed-file source line")
+                raise AssessmentError('finding_location_invalid', "Finding location is not a valid changed-file source line")
+        valid_rules = packet.get('policy_rules', {})
+        valid_checks = {c['id']: c for c in packet.get('maintainer_checks', [])}
+        for finding in value.get('policy_findings', []):
+            if finding['rule_id'] not in valid_rules or not set(finding['check_ids']) <= set(valid_checks):
+                raise AssessmentError('policy_reference_invalid', 'Policy finding cites unknown rules or checks')
+            if (finding['rule_id'] == 'backports.adaptation-explained'
+                    and not any(valid_checks[c]['status'] == 'adapted' for c in finding['check_ids'])):
+                raise AssessmentError('adaptation_evidence_missing', 'Adaptation findings require an observed adapted pick')
 
 
 def provider_http_status(path):
@@ -327,7 +376,7 @@ def assess(task, packet, personality, model, out, config=None, variant="current"
             raise ValueError("Bug evidence IDs must be unique and ordered E1, E2, ...")
     if task == "pr-review":
         require_approved_route(settings, packet.get("visibility", "unknown"))
-    text, hashes, schema = payload(task, packet, personality, variant)
+    text, hashes, schema = payload(task, packet, personality, variant, config)
     out = Path(out).resolve()
     private_directory(out, exist_ok=False)
     write_private(out / "payload.txt", text)
@@ -345,6 +394,7 @@ def assess(task, packet, personality, model, out, config=None, variant="current"
               "runtime_hashes": {path: digest((ROOT / path).read_bytes()) for path in (
                   "tools/review_runner.py", "tools/pr_evidence.py", "tools/opencode_server.py",
                   "tools/assessment.py", "tools/artifacts.py", "tools/routing_policy.py",
+                  "tools/personality_registry.py", "tools/review_policy.py",
                   "tools/evidence_version.py", "tools/lifecycle.py", "config/review.json", "uv.lock", "package.json")}}
     start = time.monotonic()
     failure_code = "runtime_startup_failed"
@@ -440,19 +490,23 @@ def assess(task, packet, personality, model, out, config=None, variant="current"
         result["error"] = str(error)
         result["failure_code"] = failure_code
         result["error_type"] = type(error).__name__
+        if failure_code == 'invalid_assessment':
+            if isinstance(error, AssessmentError):
+                result['validation_code'] = error.code
+            elif isinstance(error, ValidationError):
+                result['validation_code'] = 'schema_mismatch'
     finally:
         result["elapsed_seconds"] = time.monotonic() - start
         write_private(out / "result.json", json.dumps(result, indent=2))
     return result
 
 
-def render_comment(packet, results, artifact_dir=None):
+def render_comment(packet, results, artifact_dir=None, config=None):
     lines = [f"Review of **{packet['head_sha']}** using shared personalities through OpenCode.",
              "", "Model assessments below are unverified recommendations, not votes or a merged verdict.", ""]
     lines += version_lines("pr-review", packet, artifact_dir) + [""]
     for result in results:
-        title = ("QA Tester" if result["personality"] == "qa-tester"
-                 else result["personality"].replace("-", " ").title())
+        title = registry(config)[result['personality']]['label']
         if result["status"] != "valid":
             lines.append(f"- **{title} — {result['model']}: No valid conclusion.** Attempt failed; raw evidence retained.")
             continue
@@ -461,22 +515,29 @@ def render_comment(packet, results, artifact_dir=None):
         for finding in value.get("findings", []):
             link = finding_link(packet, finding)
             lines.append(f"  - [{finding['path']}:{finding['line']}]({link}): {finding.get('title', '')}")
+        for finding in value.get('policy_findings', []):
+            lines.append(f"  - Policy `{finding['rule_id']}`: {finding['summary']} "
+                         + finding['recommendation'] + ' Checks: ' + ', '.join(finding['check_ids']))
     lines += ["", "Verification boundary: model inspection of the supplied pinned diff/source packet only. "
               "The runner did not execute PR tests, reproduce defects, or validate a live deployment. "
               "This is a draft; nothing was posted."]
     return "\n".join(lines) + "\n"
 
 
-def validate_roles(roles, config, model=None):
-    if not roles or len(set(roles)) != len(roles) or any(role not in ROLES for role in roles):
+def validate_roles(roles, config, model=None, task='pr-review'):
+    entries = registry(config)
+    if (not roles or len(set(roles)) != len(roles)
+            or any(role not in entries or task not in entries[role]['tasks'] for role in roles)):
         raise ValueError("Choose unique supported personalities")
     for role in roles:
-        model_settings(model or config['roles'][role], config)
+        model_settings(model or role_model(role, config), config)
 
 
-def review_pr(url, out, config=None, context=(), roles=ROLES, timeout=900,
+def review_pr(url, out, config=None, context=(), roles=None, timeout=900,
               public_only=False, expected_head=None, isolated=False, structured_output=False):
     config = config or configuration()
+    explicit_roles = roles is not None
+    roles = tuple(roles) if explicit_roles else default_roles(config)
     validate_roles(roles, config)
     info = metadata(url)
     if expected_head is not None and info["head"]["sha"] != expected_head:
@@ -486,25 +547,60 @@ def review_pr(url, out, config=None, context=(), roles=ROLES, timeout=900,
         raise ReviewRefused('pr_visibility_rejected',
                             'The coordinator wrapper supports public PRs only; use the direct '
                             'review-pr CLI with an approved route for private PRs')
-    schema = read(ROOT / 'runtime/schemas/pr-assessment.schema.json') if structured_output else None
     for role in roles:
-        settings = model_settings(config['roles'][role], config)
+        settings = model_settings(role_model(role, config), config)
         require_approved_route(settings, scope)
         if structured_output:
-            runtime_config(settings, schema=schema)
+            runtime_config(settings, schema=schema_for('pr-review', role, config))
+    preflight_policy = None
+    if scope != 'public' and not explicit_roles:
+        preflight_policy = policy_metadata(url, info)
+        selected = tuple(dict.fromkeys([*roles, *preflight_policy['config']['additional_roles']]))
+        validate_roles(selected, config)
+        for role in selected:
+            settings = model_settings(role_model(role, config), config)
+            require_approved_route(settings, scope)
+            if structured_output:
+                runtime_config(settings, schema=schema_for('pr-review', role, config))
     out = Path(out).resolve()
     private_directory(out, exist_ok=False)
-    packet = prepare(url, out / "snapshot", context, config["max_packet_bytes"], info=info)
+    prep_options = {'info': info}
+    if any(registry(config)[r].get('policy_findings') for r in roles):
+        prep_options['include_maintenance'] = True
+    packet = prepare(url, out / "snapshot", context, config["max_packet_bytes"], **prep_options)
+    if preflight_policy is not None and packet['repository_policy']['sha256'] != preflight_policy['sha256']:
+        raise ReviewRefused('repository_policy_changed', 'Collected policy differs from route preflight')
+    if not explicit_roles:
+        additional = packet.get('repository_policy', {}).get('config', {}).get('additional_roles', [])
+        roles = tuple(dict.fromkeys([*roles, *additional]))
+        try:
+            validate_roles(roles, config)
+        except ValueError:
+            raise ReviewRefused('repository_policy_invalid', 'Policy selects unsupported roles or models') from None
+        for role in additional:
+            settings = model_settings(role_model(role, config), config)
+            require_approved_route(settings, scope)
+            if structured_output:
+                runtime_config(settings, schema=schema_for('pr-review', role, config))
     pinned_comparison = comparison(url, info, packet['merge_base_sha'])
     check_stop()
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(roles))) as pool:
-        jobs = [pool.submit(assess, "pr-review", packet, role, config["roles"][role],
+        jobs = [pool.submit(assess, "pr-review", packet, role, role_model(role, config),
                             out / role, config, "current", timeout, isolated=isolated,
                             structured_output=structured_output) for role in roles]
         results = [job.result() for job in jobs]
     check_stop()
     head_status = {'snapshot': packet['head_sha'], 'unchanged': None,
-                   'comparison': pinned_comparison, 'comparison_unchanged': None}
+                   'comparison': pinned_comparison, 'comparison_unchanged': None,
+                   'expected_roles': list(roles), 'policy_unchanged': True}
+    if 'repository_policy' in packet:
+        policy = packet['repository_policy']
+        head_status['repository_policy'] = {k: v for k, v in policy.items() if k != 'sources'}
+        head_status['repository_policy']['sources'] = [{k: v for k, v in s.items() if k != 'content'}
+                                                       for s in policy['sources']]
+        head_status['policy_rules'] = packet['policy_rules']
+        head_status['maintainer_checks'] = packet['maintainer_checks']
+        head_status['policy_unchanged'] = False
     try:
         current = metadata(url)
         head_status.update(current=current['head']['sha'],
@@ -515,12 +611,18 @@ def review_pr(url, out, config=None, context=(), roles=ROLES, timeout=900,
         diff_fields = ('head_sha', 'merge_base_sha', 'base_ref', 'base_repository')
         same_diff = all(current_comparison[key] == pinned_comparison[key] for key in diff_fields)
         head_status.update(current_comparison=current_comparison, comparison_unchanged=same_diff)
+        if 'repository_policy' in packet:
+            if current['base']['sha'] == info['base']['sha']:
+                head_status['policy_unchanged'] = True
+            else:
+                refreshed = recheck_policy(url, out / 'snapshot/repository.git', current)
+                head_status['policy_unchanged'] = refreshed['sha256'] == packet['repository_policy']['sha256']
     except Exception as error:
         head_status['error'] = 'Could not recheck PR comparison: ' + type(error).__name__
     write_private(out / "head-check.json", json.dumps(head_status, indent=2))
-    comment = render_comment(packet, results, out)
-    if head_status["comparison_unchanged"] is not True:
-        comment = "**PR comparison changed or could not be rechecked; this draft applies only to the pinned snapshot.**\n\n" + comment
+    comment = render_comment(packet, results, out, config)
+    if head_status["comparison_unchanged"] is not True or head_status['policy_unchanged'] is not True:
+        comment = "**PR comparison or review policy changed or could not be rechecked; this draft applies only to the pinned snapshot.**\n\n" + comment
     write_private(out / "comment.md", comment)
     write_private(out / "results.json", json.dumps(results, indent=2))
     return results, head_status
@@ -557,16 +659,17 @@ def render_triage(packet, results, artifact_dir=None):
     return "\n".join(lines)
 
 
-def review_bug(packet, out, config=None, roles=ROLES, model=None, timeout=900):
+def review_bug(packet, out, config=None, roles=None, model=None, timeout=900):
     config = config or configuration()
-    validate_roles(roles, config, model)
+    roles = tuple(roles) if roles is not None else default_roles(config, 'bug-triage')
+    validate_roles(roles, config, model, task='bug-triage')
     Draft202012Validator(read(ROOT / 'schemas/case.schema.json')).validate(packet)
     version_identity('bug-triage', packet)
     out = Path(out).resolve()
     private_directory(out, exist_ok=False)
     write_private(out / 'packet.json', json.dumps(packet, indent=2))
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(roles))) as pool:
-        jobs = [pool.submit(assess, 'bug-triage', packet, role, model or config['roles'][role],
+        jobs = [pool.submit(assess, 'bug-triage', packet, role, model or role_model(role, config),
                             out / role, config, 'current', timeout) for role in roles]
         results = [job.result() for job in jobs]
     write_private(out / 'results.json', json.dumps(results, indent=2))
@@ -586,26 +689,28 @@ def main():
     one.add_argument("--case")
     one.add_argument("--cases-root", type=Path)
     one.add_argument("--packet", type=Path)
-    one.add_argument("--personality", choices=PROFILES, required=True)
+    one.add_argument("--personality", required=True)
     one.add_argument("--model", required=True)
     one.add_argument("--variant", choices=VARIANTS, default="current")
     one.add_argument("--out", type=Path, required=True)
     one.add_argument("--config", type=Path)
     one.add_argument("--timeout", type=int, default=900)
+    one.add_argument('--structured-output', action='store_true', help='Require OpenRouter JSON Schema output')
     review = commands.add_parser("review-pr")
     review.add_argument("--url", required=True)
     review.add_argument("--out", type=Path)
     review.add_argument("--context", action="append", default=[])
-    review.add_argument("--roles", nargs="+", choices=ROLES, default=list(ROLES))
+    review.add_argument("--roles", nargs="+")
     review.add_argument("--config", type=Path)
     review.add_argument("--timeout", type=int, default=900)
+    review.add_argument('--structured-output', action='store_true', help='Require OpenRouter JSON Schema output')
     bug = commands.add_parser("review-bug", help="Review a bundled case or supplied bug packet with the shared personalities")
     source = bug.add_mutually_exclusive_group(required=True)
     source.add_argument("--case")
     source.add_argument("--packet", type=Path)
     bug.add_argument("--cases-root", type=Path)
     bug.add_argument("--out", type=Path)
-    bug.add_argument("--roles", nargs="+", choices=ROLES, default=list(ROLES))
+    bug.add_argument("--roles", nargs="+")
     bug.add_argument("--model", help="Override the configured mix for every selected personality")
     bug.add_argument("--config", type=Path)
     bug.add_argument("--timeout", type=int, default=900)
@@ -614,12 +719,27 @@ def main():
     prep.add_argument("--out", type=Path, required=True)
     prep.add_argument("--context", action="append", default=[])
     prep.add_argument("--max-bytes", type=int, default=2_000_000)
+    backport = commands.add_parser('check-backport', help='Replay local backport commits without a checkout')
+    backport.add_argument('--repository', type=Path, required=True)
+    backport.add_argument('--source-ref', required=True)
+    backport.add_argument('--commits', nargs='+', required=True)
     public = commands.add_parser("check-public-pr")
     public.add_argument("--url", required=True)
     launcher = commands.add_parser("review-command")
     launcher.add_argument("--url", required=True)
     commands.add_parser("benchmark")
     args = parser.parse_args()
+    if args.command == 'check-backport':
+        from review_policy import object_git, analyze_backports, SHA
+        if any(not SHA.fullmatch(c) for c in args.commits):
+            parser.error('Backport commits must be full commit SHAs')
+        source_tip = object_git(args.repository, 'rev-parse', '--verify', args.source_ref + '^{commit}').stdout.decode().strip()
+        commits = [{'sha': c, 'message': object_git(args.repository, 'show', '-s', '--format=%B', c).stdout.decode()}
+                   for c in args.commits]
+        checks = analyze_backports(args.repository, commits, source_tip)
+        print(json.dumps(checks, indent=2))
+        sys.exit(2 if any(c['status'] == 'unknown' for c in checks) else
+                 1 if any(c['status'] == 'adapted' for c in checks) else 0)
     if args.command == "check-public-pr":
         if visibility(metadata(args.url)) != "public":
             parser.error("The coordinator wrapper requires an affirmatively public PR")
@@ -665,7 +785,7 @@ def main():
         else:
             parser.error("Supply --packet, or --case with --cases-root for bug triage")
         result = assess(args.task, packet, args.personality, args.model, args.out,
-                        config, args.variant, args.timeout)
+                        config, args.variant, args.timeout, structured_output=args.structured_output)
         print(json.dumps(result, indent=2))
         sys.exit(result["status"] != "valid")
     else:
@@ -674,12 +794,15 @@ def main():
             results, head = review_pr(args.url, out, config, public_only=True)
             print((out / "comment.md").read_text())
             print("Artifacts: " + str(out), file=sys.stderr)
-            sys.exit(any(r["status"] != "valid" for r in results) or head["comparison_unchanged"] is not True)
+            sys.exit(any(r["status"] != "valid" for r in results) or head["comparison_unchanged"] is not True
+                     or head['policy_unchanged'] is not True)
         out = args.out or runs_root() / ("pr-" + uuid.uuid4().hex)
-        results, head = review_pr(args.url, out, config, args.context, args.roles, args.timeout)
+        results, head = review_pr(args.url, out, config, args.context, args.roles, args.timeout,
+                                 structured_output=args.structured_output)
         print((out / "comment.md").read_text())
         print("Artifacts: " + str(out), file=sys.stderr)
-        sys.exit(any(r["status"] != "valid" for r in results) or head["comparison_unchanged"] is not True)
+        sys.exit(any(r["status"] != "valid" for r in results) or head["comparison_unchanged"] is not True
+                 or head['policy_unchanged'] is not True)
 
 
 if __name__ == "__main__":

@@ -1,12 +1,5 @@
 {
   "max_packet_bytes": 2000000,
-  "roles": {
-    "developer": "deepseek-v4-flash",
-    "sre": "glm-5.3-flash",
-    "product-manager": "deepseek-v4-flash",
-    "security": "glm-5.3-flash",
-    "qa-tester": "deepseek-v4-flash"
-  },
   "models": {
     "deepseek-v4-flash": {
       "id": "openrouter/deepseek/deepseek-v4-flash",
@@ -53,5 +46,69 @@
       }
     }
   },
-  "coordinator_model": "glm-5.3-flash"
+  "coordinator_model": "glm-5.3-flash",
+  "default_roles": [
+    "developer",
+    "sre",
+    "product-manager",
+    "security",
+    "qa-tester"
+  ],
+  "personalities": {
+    "developer": {
+      "label": "Developer",
+      "prompt": "personalities/developer.md",
+      "model": "deepseek-v4-flash",
+      "tasks": [
+        "pr-review",
+        "bug-triage"
+      ]
+    },
+    "sre": {
+      "label": "SRE",
+      "prompt": "personalities/sre.md",
+      "model": "glm-5.3-flash",
+      "tasks": [
+        "pr-review",
+        "bug-triage"
+      ]
+    },
+    "product-manager": {
+      "label": "Product Manager",
+      "prompt": "personalities/product-manager.md",
+      "model": "deepseek-v4-flash",
+      "tasks": [
+        "pr-review",
+        "bug-triage"
+      ]
+    },
+    "security": {
+      "label": "Security",
+      "prompt": "personalities/security.md",
+      "model": "glm-5.3-flash",
+      "tasks": [
+        "pr-review",
+        "bug-triage"
+      ]
+    },
+    "qa-tester": {
+      "label": "QA",
+      "prompt": "personalities/qa-tester.md",
+      "model": "deepseek-v4-flash",
+      "tasks": [
+        "pr-review",
+        "bug-triage"
+      ]
+    },
+    "maintainer": {
+      "label": "Maintainer",
+      "legacy_model_role": "developer",
+      "prompt": "personalities/maintainer.md",
+      "model": "deepseek-v4-flash",
+      "tasks": [
+        "pr-review"
+      ],
+      "policy_findings": true
+    }
+  }
 }

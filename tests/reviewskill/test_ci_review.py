@@ -43,6 +43,55 @@ def complete_report():
 
 
 class CIReviewTests(unittest.TestCase):
+    def test_opt_in_maintainer_policy_findings_publish_in_the_main_review_only(self):
+        value = complete_report()
+        assessment = {**value['roles'][0]['assessment'], 'personality': 'maintainer',
+                      'conclusion': 'request_changes', 'policy_findings': [{
+                          'rule_id': 'backports.adaptation-explained', 'check_ids': ['backport:1'],
+                          'summary': 'Adaptation rationale is missing', 'recommendation': 'Explain the stable adaptation.'}]}
+        value['roles'].append({'personality': 'maintainer', 'model': 'fixture/model',
+                               'status': 'valid', 'assessment': assessment})
+        value['expected_roles'] = [*ci.runner.ROLES, 'maintainer']
+        value['policy_rules'] = {'backports.adaptation-explained': 'Explain adaptations.'}
+        value['maintainer_checks'] = [{'id': 'backport:1', 'status': 'adapted', 'candidate': HEAD}]
+        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD)
+        self.assertEqual(len(outputs), 1)
+        self.assertIn('| Maintainer | Changes recommended | 1 |', outputs[0][1]['body'])
+        self.assertIn('Adaptation rationale is missing', outputs[0][1]['body'])
+        self.assertIn('/commit/'+HEAD, outputs[0][1]['body'])
+        value['policy_unchanged'] = False
+        with self.assertRaises(ValueError):
+            ci.review_outputs(value, 'example/repo', '1', HEAD)
+
+    def test_policy_drives_role_selection_and_policy_changes_invalidate_publication(self):
+        for changed in [False, True]:
+            with self.subTest(changed=changed), tempfile.TemporaryDirectory() as tmp:
+                initial = info(); latest = copy.deepcopy(initial); latest['base']['sha'] = 'd'*40
+                policy = {'config': {'additional_roles': ['maintainer']}, 'revision': 'b'*40,
+                          'sha256': 'original', 'sources': []}
+                packet = {'head_sha': HEAD, 'merge_base_sha': 'c'*40, 'repository_policy': policy,
+                          'policy_rules': {}, 'maintainer_checks': []}
+                def assess(task, packet, role, model, out, *args, **kwargs):
+                    out.mkdir(parents=True)
+                    value = {**complete_report()['roles'][0]['assessment'], 'personality': role}
+                    if role == 'maintainer': value['policy_findings'] = []
+                    (out/'assessment.json').write_text(json.dumps(value))
+                    return {'personality': role, 'model': model, 'status': 'valid', 'artifact_dir': str(out)}
+                with patch.object(ci.runner, 'metadata', side_effect=[initial, initial, latest]), \
+                        patch.object(ci.runner, 'prepare', return_value=packet), \
+                        patch.object(ci.runner, 'comparison', return_value=COMPARISON), \
+                        patch.object(ci.runner, 'assess', side_effect=assess) as assessment, \
+                        patch.object(ci.runner, 'render_comment', return_value='Fixture'), \
+                        patch.object(ci.runner, 'recheck_policy', return_value={'sha256': 'changed' if changed else 'original'}), \
+                        patch.dict(os.environ, {'OPENROUTER_API_KEY': 'synthetic-key'}):
+                    report = Path(tmp)/'report.json'
+                    self.assertEqual(ci.execute('example/repo', '1', HEAD, 'public-default', report), int(changed))
+                value = json.loads(report.read_text())
+                self.assertEqual(assessment.call_count, 6)
+                self.assertEqual(value['expected_roles'], [*ci.runner.ROLES, 'maintainer'])
+                self.assertEqual(value['policy_unchanged'], not changed)
+                self.assertEqual(value['complete'], not changed)
+
     def test_review_summary_and_inline_findings_preserve_verdict_locations_and_roles(self):
         value = complete_report()
         finding = {'severity': 'P2', 'path': 'src/change.py', 'line': 12, 'side': 'head',
@@ -285,6 +334,24 @@ runpy.run_path(ci_path, run_name='__main__')
                                 for role in value['roles']))
             self.assertIn('HTTP 401', log.getvalue())
             self.assertNotIn('DO_NOT_EXPORT_PROVIDER_PAYLOAD', report.read_text() + log.getvalue())
+
+    def test_validation_diagnostics_export_only_source_free_codes(self):
+        for code in ['file_inventory_mismatch', 'DO_NOT_EXPORT_PRIVATE_SOURCE', None]:
+            results = [{'personality': role, 'model': 'fixture/model', 'status': 'failed',
+                        'failure_code': 'invalid_assessment', 'error_type': 'AssessmentError',
+                        'validation_code': code} for role in ci.runner.ROLES]
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as tmp, \
+                    patch.object(ci.runner, 'metadata', return_value=info()), \
+                    patch.object(ci.runner, 'review_pr', return_value=(results, {
+                        'unchanged': True, 'comparison_unchanged': True, 'comparison': COMPARISON})), \
+                    patch.dict(os.environ, {'OPENROUTER_API_KEY': 'synthetic-key'}):
+                report = Path(tmp)/'report.json'
+                self.assertEqual(ci.execute('example/repo', '1', HEAD, 'public-default', report), 1)
+                value = json.loads(report.read_text())
+                for role in value['roles']:
+                    self.assertEqual(role['failure'].get('validation_code'),
+                                     code if code == 'file_inventory_mismatch' else None)
+                self.assertNotIn('DO_NOT_EXPORT_PRIVATE_SOURCE', report.read_text())
 
     def test_input_boundary(self):
         self.assertEqual(ci.target('example/repo', '1', HEAD, 'public-default'), URL)

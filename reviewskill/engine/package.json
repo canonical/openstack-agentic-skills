@@ -37,6 +37,9 @@
     "docs/local-inference.md",
     "tools/artifacts.py",
     "tools/routing_policy.py",
-    "tools/assessment.py"
+    "tools/assessment.py",
+    "tools/personality_registry.py",
+    "tools/review_policy.py",
+    "docs/repository-policy.md"
   ]
 }
