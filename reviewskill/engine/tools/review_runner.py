@@ -23,14 +23,15 @@ from jsonschema import Draft202012Validator, ValidationError
 from pr_evidence import ReviewRefused, comparison, metadata, prepare, recheck_policy, policy_metadata
 from personality_registry import registry, default_roles, role_model
 from opencode_server import private_server, verify_local_provider, verify_hosted_route
-from assessment import check_evidence_refs
+from assessment import check_evidence_refs, validate_review_comments, comment_title, comment_discussion
 from evidence_version import version_identity, version_lines, finding_link
 from lifecycle import STOP, check_stop, request_stop
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSESSMENT_CODES = frozenset({'schema_mismatch', 'personality_mismatch', 'case_mismatch',
                              'head_mismatch', 'file_inventory_mismatch', 'finding_location_invalid',
-                             'policy_reference_invalid', 'adaptation_evidence_missing'})
+                             'policy_reference_invalid', 'adaptation_evidence_missing',
+                             'comment_metadata_invalid'})
 
 
 class AssessmentError(ValueError):
@@ -149,8 +150,10 @@ def payload(task, packet, personality, variant="current", config=None):
             if paths:
                 inventory['items'] = {'enum': paths}
                 schema['properties']['findings']['items']['properties']['path'] = {'enum': paths}
+                schema['properties']['feedback']['items']['properties']['path'] = {'enum': paths}
             else:
                 schema['properties']['findings']['maxItems'] = 0
+                schema['properties']['feedback']['maxItems'] = 0
     text = f"Task: {task}; supplied personality/profile: {personality}.\n\n"
     for path in sources:
         text += "## " + path.relative_to(ROOT).as_posix() + "\n" + path.read_text() + "\n\n"
@@ -326,7 +329,7 @@ def validate_assessment(value, task, packet, personality, schema):
         changed = {f["path"]: f for f in packet["files"]}
         if set(value["reviewed_files"]) != set(changed):
             raise AssessmentError('file_inventory_mismatch', "Review does not account for the complete changed-file inventory")
-        for finding in value["findings"]:
+        for finding in [*value["findings"], *value['feedback']]:
             entry = changed.get(finding["path"])
             blob = (entry or {}).get(finding["side"])
             if not blob or not 1 <= finding["line"] <= blob.get("line_count", 0):
@@ -336,9 +339,15 @@ def validate_assessment(value, task, packet, personality, schema):
         for finding in value.get('policy_findings', []):
             if finding['rule_id'] not in valid_rules or not set(finding['check_ids']) <= set(valid_checks):
                 raise AssessmentError('policy_reference_invalid', 'Policy finding cites unknown rules or checks')
-            if (finding['rule_id'] == 'backports.adaptation-explained'
-                    and not any(valid_checks[c]['status'] == 'adapted' for c in finding['check_ids'])):
-                raise AssessmentError('adaptation_evidence_missing', 'Adaptation findings require an observed adapted pick')
+            if finding['rule_id'] == 'backports.adaptation-explained':
+                allowed = {'adapted'} if finding['label'] == 'chore' else {'adapted', 'unknown'}
+                if not any(valid_checks[c]['status'] in allowed for c in finding['check_ids']):
+                    raise AssessmentError('adaptation_evidence_missing',
+                                          'Adaptation comments require adapted or inconclusive replay evidence')
+        try:
+            validate_review_comments(value)
+        except ValueError as error:
+            raise AssessmentError('comment_metadata_invalid', str(error)) from error
 
 
 def provider_http_status(path):
@@ -512,12 +521,14 @@ def render_comment(packet, results, artifact_dir=None, config=None):
             continue
         value = read(Path(result["artifact_dir"]) / "assessment.json")
         lines.append(f"- **{title} — {result['actual_model']}: {value['conclusion']}.** {value['summary']}")
-        for finding in value.get("findings", []):
+        for finding in [*value.get("findings", []), *value.get('feedback', [])]:
             link = finding_link(packet, finding)
-            lines.append(f"  - [{finding['path']}:{finding['line']}]({link}): {finding.get('title', '')}")
+            lines += [f"  - [{finding['path']}:{finding['line']}]({link}): {comment_title(finding)}",
+                      '', '    ' + comment_discussion(finding).replace('\n', '\n    '), '']
         for finding in value.get('policy_findings', []):
-            lines.append(f"  - Policy `{finding['rule_id']}`: {finding['summary']} "
-                         + finding['recommendation'] + ' Checks: ' + ', '.join(finding['check_ids']))
+            lines += [f"  - {comment_title(finding, finding['summary'])} (`{finding['rule_id']}`)",
+                      '', '    ' + comment_discussion(finding, 'recommendation').replace('\n', '\n    '),
+                      '    Checks: ' + ', '.join(finding['check_ids']), '']
     lines += ["", "Verification boundary: model inspection of the supplied pinned diff/source packet only. "
               "The runner did not execute PR tests, reproduce defects, or validate a live deployment. "
               "This is a draft; nothing was posted."]

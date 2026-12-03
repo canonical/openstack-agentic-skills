@@ -33,13 +33,6 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "severity": {
-            "enum": [
-              "P1",
-              "P2",
-              "P3"
-            ]
-          },
           "path": {
             "type": "string",
             "minLength": 1
@@ -77,10 +70,32 @@
           "verification_needed": {
             "type": "string",
             "minLength": 1
+          },
+          "label": {
+            "enum": [
+              "issue"
+            ]
+          },
+          "blocking": {
+            "type": "boolean"
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "requested_change": {
+            "type": "string",
+            "minLength": 1
+          },
+          "merge_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
           }
         },
         "required": [
-          "severity",
           "path",
           "line",
           "side",
@@ -89,7 +104,12 @@
           "mechanism",
           "consequence",
           "evidence",
-          "verification_needed"
+          "verification_needed",
+          "label",
+          "blocking",
+          "merge_reason",
+          "explanation",
+          "requested_change"
         ]
       }
     },
@@ -118,6 +138,90 @@
         "type": "string",
         "minLength": 1
       }
+    },
+    "feedback": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "side": {
+            "enum": [
+              "head",
+              "base"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "enum": [
+              "suggestion",
+              "question"
+            ]
+          },
+          "blocking": {
+            "type": "boolean"
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "requested_change": {
+            "type": "string",
+            "minLength": 1
+          },
+          "verification_needed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "missing_context_reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "merge_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          }
+        },
+        "required": [
+          "path",
+          "line",
+          "side",
+          "title",
+          "evidence",
+          "label",
+          "blocking",
+          "merge_reason",
+          "explanation",
+          "requested_change",
+          "verification_needed",
+          "missing_context_reference"
+        ]
+      }
     }
   },
   "required": [
@@ -129,6 +233,7 @@
     "security_notes",
     "verification_boundary",
     "reviewed_files",
-    "missing_context"
+    "missing_context",
+    "feedback"
   ]
 }

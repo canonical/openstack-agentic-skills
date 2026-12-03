@@ -52,8 +52,10 @@ class RunnerTests(unittest.TestCase):
         self.assertTrue(inventory['uniqueItems'])
         self.assertEqual(schema['properties']['findings']['items']['properties']['path'],
                          {'enum': ['src/a.py', 'src/b.py']})
+        self.assertEqual(schema['properties']['feedback']['items']['properties']['path'],
+                         {'enum': ['src/a.py', 'src/b.py']})
         valid = {'head_sha': 'a'*40, 'personality': 'security',
-                 'conclusion': 'no_blocking_findings', 'summary': 'Fixture', 'findings': [],
+                 'conclusion': 'no_blocking_findings', 'summary': 'Fixture', 'findings': [], 'feedback': [],
                  'reviewed_files': ['src/a.py', 'src/b.py'], 'security_notes': [],
                  'missing_context': [], 'verification_boundary': 'Fixture'}
         runner.Draft202012Validator(schema).validate(valid)
@@ -353,9 +355,11 @@ class RunnerTests(unittest.TestCase):
         packet = {'head_sha': 'a'*40, 'files':[{'path':'deleted.py','head':None,
                    'base':{'content':'old\n','line_count':1}}]}
         value = dict(head_sha='a'*40,personality='developer',conclusion='request_changes',summary='Fixture',
-                     findings=[dict(severity='P2',path='deleted.py',line=1,side='base',title='Fixture',
+                     findings=[dict(path='deleted.py',line=1,side='base',title='Fixture',
                                     trigger='Fixture',mechanism='Fixture',consequence='Fixture',
-                                    evidence='Fixture',verification_needed='Fixture')],
+                                    evidence='Fixture',verification_needed='Fixture',label='issue',blocking=True,
+                                    merge_reason='Required requests fail.', explanation='The deleted check was required.',
+                                    requested_change='Restore the validation.')], feedback=[],
                      security_notes=[],verification_boundary='Static fixture only',
                      reviewed_files=['deleted.py'],missing_context=[])
         schema = runner.schema_for('pr-review','developer')

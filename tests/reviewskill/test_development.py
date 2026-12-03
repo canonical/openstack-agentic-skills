@@ -107,7 +107,10 @@ console.log(JSON.stringify(check(input,{vars:{case:'BT005',personality:'develope
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)
             (path/'assessment.json').write_text(json.dumps({'conclusion':'request_changes','summary':'Fixture',
-                'findings':[{'side':'head','path':'src/a.py','line':12,'title':'Fixture finding'}]}))
+                'findings':[{'side':'head','path':'src/a.py','line':12,'title':'Fixture finding',
+                             'label':'issue','blocking':True,'merge_reason':'Required validation is absent.',
+                             'explanation':'The removed check permits invalid input.',
+                             'requested_change':'Restore validation.'}]}))
             rows=[{'personality':'developer','actual_model':'fixture/model','model':'fixture/model',
                    'artifact_dir':str(path),'status':'valid'}]
             report=runner.render_comment(packet,rows,path)
