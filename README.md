@@ -12,6 +12,8 @@ A collection of GitHub Copilot agent skills for OpenStack / Sunbeam development 
 | [plot-fio-results](plot-fio-results/README.md) | Generates a 4-panel matplotlib chart (throughput, IOPS, latency, scaling efficiency) from rally-ci-churn fio benchmark result files |
 | [reviewskill](reviewskill/SKILL.md) | Reviews working trees, branches, PRs and repositories with nine rubrics; optionally runs independent personality assessments for GitHub PRs |
 | [sunbeam-networking](sunbeam-networking/SKILL.md) | Lab networking knowledge for Sunbeam/OpenStack: NICs, bonds, fabrics, VLANs, MAAS interface configuration, Juju space mapping, and onboarding guidance |
+| [ubuntu-packaging](ubuntu-packaging/SKILL.md) | Prepares and validates existing Ubuntu source-package changes, including merges and SRUs, with native artifact, dependency and evidence checks |
+| [ubuntu-packaging-review](ubuntu-packaging-review/SKILL.md) | Independently reviews Ubuntu source-package changes and validation claims without modifying packages |
 
 ## Code reviews
 
@@ -123,6 +125,28 @@ Validate from the `lxd` skill directory:
 See [lxd/SKILL.md](lxd/SKILL.md) for details.
 
 ---
+
+## Ubuntu packaging skills
+
+Install `ubuntu-packaging` and `ubuntu-packaging-review` together: the review skill uses the implementation skill's shared references and read-only helpers. They use standard `SKILL.md` files and Python/native-tool CLIs, with no agent-specific API requirement.
+
+For project-local OpenCode use, create both sibling links, replacing the paths with your checkout locations:
+
+```sh
+mkdir -p /path/to/packaging-workspace/.opencode/skills
+ln -s /path/to/openstack-agentic-skills/ubuntu-packaging /path/to/packaging-workspace/.opencode/skills/ubuntu-packaging
+ln -s /path/to/openstack-agentic-skills/ubuntu-packaging-review /path/to/packaging-workspace/.opencode/skills/ubuntu-packaging-review
+cd /path/to/packaging-workspace
+opencode debug skill
+```
+
+Both names should appear in the discovery output. Follow packaging-workspace guidance; an `AGENTS.md` shipped in upstream source does not govern the packaging task.
+
+See [helper prerequisites and verification boundaries](ubuntu-packaging/references/validation-helpers.md). Run the native helper tests from this repository's root:
+
+```sh
+python3 -m unittest discover -s ubuntu-packaging/tests -v
+```
 
 ## Contributing
 
