@@ -103,6 +103,11 @@ fail the run without staging a completed review. Publication is disabled
 when preparation belongs to another workflow attempt, preventing stale
 artifacts from reposting reviews on partial reruns.
 
+Comments use [Conventional Comments](https://conventionalcomments.org/) labels
+and explicit blocking advice. Blocking comments and deferred issues require a
+merge reason; policy requirements must block. Priority fields are not accepted.
+Retained reports using the previous contract must be reassessed.
+
 Models cannot post to GitHub. The trusted adapter formats validated
 assessments and records review outputs; native gh-aw publishes them in a
 separate job. The compiler grants PR write permission to the trusted

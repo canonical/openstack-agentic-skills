@@ -352,11 +352,14 @@ class RepositoryPolicyTests(unittest.TestCase):
 
     def test_policy_findings_cannot_invent_rule_references_or_override_clean_git_facts(self):
         value = {'head_sha': 'a'*40, 'personality': 'maintainer', 'conclusion': 'request_changes',
-                 'summary': 'Missing rationale', 'findings': [], 'reviewed_files': [],
+                 'summary': 'Missing rationale', 'findings': [], 'feedback': [], 'reviewed_files': [],
                  'security_notes': [], 'missing_context': [], 'verification_boundary': 'Fixture',
                  'policy_findings': [{'rule_id': 'backports.adaptation-explained',
                                       'check_ids': ['backport:1'], 'summary': 'Missing rationale',
-                                      'recommendation': 'Explain adaptation.'}]}
+                                      'recommendation': 'Explain adaptation.', 'label': 'chore', 'blocking': True,
+                                      'merge_reason': 'The required adaptation rationale is absent.',
+                                      'explanation': 'The collected adaptation has no explanation.',
+                                      'missing_context_reference': None}]}
         packet = {'head_sha': 'a'*40, 'files': [],
                   'policy_rules': {'backports.adaptation-explained': 'Explain adaptations.'},
                   'maintainer_checks': [{'id': 'backport:1', 'status': 'adapted'}]}
@@ -369,3 +372,19 @@ class RepositoryPolicyTests(unittest.TestCase):
             if change == 'clean': evidence['maintainer_checks'][0]['status'] = 'clean'
             with self.subTest(change=change), self.assertRaises(ValueError):
                 runner.validate_assessment(altered, 'pr-review', evidence, 'maintainer', schema)
+
+        value['conclusion'] = 'needs_more_evidence'
+        value['missing_context'] = ['Upstream replay history is unavailable.']
+        value['policy_findings'][0].update(label='question',
+            missing_context_reference=value['missing_context'][0])
+        packet['maintainer_checks'][0]['status'] = 'unknown'
+        runner.validate_assessment(value, 'pr-review', packet, 'maintainer', schema)
+        packet['maintainer_checks'][0]['status'] = 'clean'
+        with self.assertRaises(runner.AssessmentError) as error:
+            runner.validate_assessment(value, 'pr-review', packet, 'maintainer', schema)
+        self.assertEqual(error.exception.code, 'adaptation_evidence_missing')
+        packet['maintainer_checks'][0]['status'] = 'unknown'
+        value['policy_findings'][0]['check_ids'] = ['invented']
+        with self.assertRaises(runner.AssessmentError) as error:
+            runner.validate_assessment(value, 'pr-review', packet, 'maintainer', schema)
+        self.assertEqual(error.exception.code, 'policy_reference_invalid')

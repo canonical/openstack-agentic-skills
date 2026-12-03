@@ -206,7 +206,9 @@ def review_outputs(value, repository, number, head):
     policy_findings = []
     for role in roles:
         assessment = role['assessment']; label = labels[role['personality']]
-        count = len(assessment['findings']) + len(assessment.get('policy_findings', []))
+        runner.validate_review_comments(assessment)
+        count = (len(assessment['findings']) + len(assessment.get('feedback', []))
+                 + len(assessment.get('policy_findings', [])))
         lines.append(f"| {label} | {verdicts[assessment['conclusion']]} | {count} |")
         for finding in assessment.get('policy_findings', []):
             checks = {c['id']: c for c in value.get('maintainer_checks', [])}
@@ -217,30 +219,33 @@ def review_outputs(value, repository, number, head):
             for identifier in finding['check_ids']:
                 check = checks[identifier]; revision = check.get('sha', check.get('candidate', head))
                 refs.append(f'[{identifier}]({url}/commit/{revision})')
-            policy_findings.append(f"- **{finding['summary']}** ({label}; `{finding['rule_id']}`). "
-                                   + finding['recommendation'] + ' Evidence: ' + ', '.join(refs) + '.')
-        for finding in assessment['findings']:
-            key = tuple(finding[name] for name in ('path', 'side', 'line', 'title', 'trigger',
-                                                  'mechanism', 'consequence', 'evidence', 'verification_needed'))
+            discussion = runner.comment_discussion(finding, 'recommendation').replace('\n', '\n  ')
+            policy_findings.append(f"- **{runner.comment_title(finding, finding['summary'])}** "
+                                   + f"({label}; `{finding['rule_id']}`).\n\n  " + discussion
+                                   + '\n\n  Evidence: ' + ', '.join(refs) + '.')
+        for finding in [*assessment['findings'], *assessment.get('feedback', [])]:
+            key = tuple(finding.get(name) for name in ('label', 'path', 'side', 'line', 'title',
+                         'trigger', 'mechanism', 'consequence', 'evidence', 'verification_needed',
+                         'explanation', 'requested_change', 'missing_context_reference'))
             if key not in findings:
                 findings[key] = {**finding, 'reviewers': []}
             if label not in findings[key]['reviewers']:
                 findings[key]['reviewers'].append(label)
-            if finding['severity'] < findings[key]['severity']:
-                findings[key]['severity'] = finding['severity']
-    ordered = sorted(findings.values(), key=lambda f: (f['severity'], f['path'], f['line'], f['side']))
+            if finding['blocking']:
+                findings[key].update(blocking=True, merge_reason=finding['merge_reason'])
+    ordered = sorted(findings.values(), key=lambda f: (not f['blocking'], f['path'], f['line'], f['side']))
     comments = []
     if ordered:
         lines += ['', 'Findings (model recommendations requiring human review):', '']
     for finding in ordered:
-        title = f"[{finding['severity']}] {finding['title']}"
+        title = runner.comment_title(finding)
         revision = head if finding['side'] == 'head' else value['merge_base_sha']
         link = f"{url}/blob/{revision}/{quote(finding['path'], safe='/')}#L{finding['line']}"
         reviewers = ', '.join(finding['reviewers'])
-        lines.append(f"- **{title}** — [{finding['path']}:{finding['line']}]({link}) ({reviewers}). "
-                     + finding['consequence'])
-        body = (f"**{title}**\n\n{finding['trigger']} {finding['mechanism']}\n\n"
-                f"{finding['consequence']}\n\nSuggested verification: {finding['verification_needed']}"
+        discussion = runner.comment_discussion(finding).replace('\n', '\n  ')
+        lines.append(f"- **{title}** — [{finding['path']}:{finding['line']}]({link}) ({reviewers})."
+                     + '\n\n  ' + discussion)
+        body = (f"{title}\n\n{runner.comment_discussion(finding)}"
                 f"\n\n_Reported by {reviewers}; static inspection, not reproduced._")
         if len(comments) < MAX_INLINE_COMMENTS:
             comments.append(('create_pull_request_review_comment', {

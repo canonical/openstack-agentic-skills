@@ -39,7 +39,7 @@ def complete_report():
             'roles': [{'personality': role, 'model': 'fixture/model', 'status': 'valid',
                        'assessment': {'head_sha': HEAD, 'personality': role,
                                       'conclusion': 'no_blocking_findings', 'summary': 'Fixture',
-                                      'findings': []}} for role in ci.runner.ROLES]}
+                                      'findings': [], 'feedback': [], 'missing_context': []}} for role in ci.runner.ROLES]}
 
 
 class CIReviewTests(unittest.TestCase):
@@ -48,6 +48,8 @@ class CIReviewTests(unittest.TestCase):
         assessment = {**value['roles'][0]['assessment'], 'personality': 'maintainer',
                       'conclusion': 'request_changes', 'policy_findings': [{
                           'rule_id': 'backports.adaptation-explained', 'check_ids': ['backport:1'],
+                          'label': 'chore', 'blocking': True, 'merge_reason': 'The stable adaptation is unexplained.',
+                          'explanation': 'The collected adaptation has no rationale.', 'missing_context_reference': None,
                           'summary': 'Adaptation rationale is missing', 'recommendation': 'Explain the stable adaptation.'}]}
         value['roles'].append({'personality': 'maintainer', 'model': 'fixture/model',
                                'status': 'valid', 'assessment': assessment})
@@ -57,7 +59,7 @@ class CIReviewTests(unittest.TestCase):
         outputs = ci.review_outputs(value, 'example/repo', '1', HEAD)
         self.assertEqual(len(outputs), 1)
         self.assertIn('| Maintainer | Changes recommended | 1 |', outputs[0][1]['body'])
-        self.assertIn('Adaptation rationale is missing', outputs[0][1]['body'])
+        self.assertIn('**chore (blocking): Adaptation rationale is missing**', outputs[0][1]['body'])
         self.assertIn('/commit/'+HEAD, outputs[0][1]['body'])
         value['policy_unchanged'] = False
         with self.assertRaises(ValueError):
@@ -94,21 +96,35 @@ class CIReviewTests(unittest.TestCase):
 
     def test_review_summary_and_inline_findings_preserve_verdict_locations_and_roles(self):
         value = complete_report()
-        finding = {'severity': 'P2', 'path': 'src/change.py', 'line': 12, 'side': 'head',
+        finding = {'path': 'src/change.py', 'line': 12, 'side': 'head',
                    'title': 'A concrete defect', 'trigger': 'On this input',
                    'mechanism': 'The new branch skips validation', 'consequence': 'The request fails',
-                   'evidence': 'Pinned source', 'verification_needed': 'Exercise the failing input'}
+                   'evidence': 'Pinned source', 'verification_needed': 'Exercise the failing input',
+                   'label': 'issue', 'blocking': True, 'merge_reason': 'Required requests fail.',
+                   'explanation': 'The changed branch skips validation and the request fails.',
+                   'requested_change': 'Validate before processing the request.'}
         value['roles'][0]['assessment'].update(conclusion='request_changes', findings=[finding])
-        value['roles'][1]['assessment']['findings'] = [dict(finding)]
+        value['roles'][1]['assessment']['findings'] = [
+            {**finding, 'blocking': False, 'merge_reason': 'The defect can be corrected in a follow-up.'}]
         value['roles'][2]['assessment']['findings'] = [{**finding, 'side': 'base', 'line': 7,
-                                                     'title': 'A deleted-line defect', 'severity': 'P3'}]
-        value['roles'][3]['assessment']['findings'] = [{**finding, 'mechanism': 'Another failure mechanism'}]
+                                                     'title': 'A deleted-line defect',
+                                                     'blocking': False, 'merge_reason': 'The defect can be corrected in a follow-up.'}]
+        value['roles'][3]['assessment'].update(conclusion='request_changes', findings=[
+            {**finding, 'mechanism': 'Another failure mechanism',
+             'explanation': 'Another failure mechanism prevents validation.'}])
+        original = copy.deepcopy(value)
         outputs = ci.review_outputs(value, 'example/repo', '1', HEAD)
+        self.assertEqual(value, original)
         tool, summary = outputs[0]
         self.assertEqual(tool, 'submit_pull_request_review')
         self.assertEqual(summary['event'], 'COMMENT')
         self.assertIn('Changes recommended', summary['body'])
-        self.assertIn('A concrete defect', summary['body'])
+        self.assertIn('**issue (blocking): A concrete defect**', summary['body'])
+        self.assertTrue(outputs[1][1]['body'].startswith('issue (blocking): A concrete defect\n\n'))
+        self.assertNotIn('[P2]', summary['body'])
+        self.assertNotIn('[P3]', summary['body'])
+        self.assertIn('(blocking)', outputs[1][1]['body'])
+        self.assertNotIn('(non-blocking)', outputs[1][1]['body'])
         self.assertIn('A deleted-line defect', summary['body'])
         self.assertIn('PR code and tests were not executed', summary['body'])
         self.assertEqual(len(outputs), 4)  # Only identical findings share an inline comment.
@@ -123,13 +139,40 @@ class CIReviewTests(unittest.TestCase):
     def test_review_output_limits_keep_all_findings_in_the_summary(self):
         value = complete_report()
         value['roles'][0]['assessment']['findings'] = [
-            {'severity': 'P3', 'path': 'change.py', 'line': i+1, 'side': 'head',
+            {'path': 'change.py', 'line': i+1, 'side': 'head',
              'title': f'Finding {i}', 'trigger': 'Fixture', 'mechanism': 'Fixture',
-             'consequence': 'Fixture', 'evidence': 'Fixture', 'verification_needed': 'Fixture'}
+             'consequence': 'Fixture', 'evidence': 'Fixture', 'verification_needed': 'Fixture',
+             'label': 'issue', 'blocking': False, 'merge_reason': 'Minor impact; a follow-up can correct it.',
+             'explanation': 'A minor failure.', 'requested_change': 'Correct this case.'}
             for i in range(12)]
         outputs = ci.review_outputs(value, 'example/repo', '1', HEAD)
         self.assertEqual(len(outputs), 11)
         self.assertIn('Finding 11', outputs[0][1]['body'])
+
+    def test_questions_and_suggestions_publish_without_defect_fields(self):
+        value = complete_report()
+        question = {'label': 'question', 'title': 'Does the vendor accept seconds?',
+                    'blocking': True, 'merge_reason': 'The timeout contract is unresolved.',
+                    'explanation': 'The vendor API is not in the supplied evidence.',
+                    'requested_change': 'Provide the versioned API contract.',
+                    'path': 'service.py', 'line': 2, 'side': 'head', 'evidence': 'Client call',
+                    'verification_needed': None, 'missing_context_reference': 'Vendor API contract'}
+        suggestion = {**question, 'label': 'suggestion', 'blocking': False,
+                      'merge_reason': None, 'missing_context_reference': None,
+                      'title': 'Share the conversion', 'requested_change': 'Use one conversion helper.'}
+        value['roles'][0]['assessment'].update(conclusion='needs_more_evidence',
+            missing_context=['Vendor API contract'], feedback=[suggestion, question])
+        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD)
+        self.assertEqual(len(outputs), 3)
+        self.assertEqual(outputs[0][1]['event'], 'COMMENT')
+        self.assertIn('More evidence needed', outputs[0][1]['body'])
+        self.assertIn('question (blocking): Does the vendor accept seconds?', outputs[1][1]['body'])
+        self.assertIn('suggestion (non-blocking): Share the conversion', outputs[2][1]['body'])
+        self.assertIn('Blocking reason: The timeout contract is unresolved.', outputs[0][1]['body'])
+        self.assertNotIn('Verification:', outputs[1][1]['body'])
+        value['roles'][0]['assessment']['conclusion'] = 'no_blocking_findings'
+        with self.assertRaises(ValueError):
+            ci.review_outputs(value, 'example/repo', '1', HEAD)
 
     def test_review_output_rejects_incomplete_mismatched_and_duplicate_role_reports(self):
         for mutate in [lambda v: v.update(complete=False), lambda v: v.update(head_sha='b'*40),

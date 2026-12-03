@@ -56,7 +56,7 @@ class QATests(unittest.TestCase):
         with self.assertRaises(ValueError):runner.validate_assessment(wrong,'bug-triage',packet,'qa-tester',schema)
         pr={'head_sha':'a'*40,'files':[{'path':'file.py','head':{'line_count':1},'base':None}]}
         assessment={'head_sha':'a'*40,'personality':'qa-tester','conclusion':'needs_more_evidence',
-                    'summary':'Fixture only','findings':[],'security_notes':[],
+                    'summary':'Fixture only','findings':[],'feedback':[],'security_notes':[],
                     'verification_boundary':'No tests executed','reviewed_files':['file.py'],'missing_context':['Test execution']}
         schema=runner.schema_for('pr-review','qa-tester')
         runner.validate_assessment(assessment,'pr-review',pr,'qa-tester',schema)

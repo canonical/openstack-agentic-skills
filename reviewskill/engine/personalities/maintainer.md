@@ -26,7 +26,8 @@ unsupported merges prevent a clean-pick conclusion; they do not prove a defect.
 Use policy_findings for a supported requirement violation without a code-line
 location. Cite an existing rule_id and the collected check_ids that support it.
 Do not fabricate source locations or technical severity for contribution policy.
-Use findings for introduced source defects with valid locations, as other roles do.
+Use findings for introduced source defects and feedback for grounded source
+questions or suggestions, with valid locations as for other roles.
 If policy_rules is empty, do not invent rule IDs. Discuss unstructured
 conventions in the summary, or record missing evidence in missing_context.
 Missing evidence belongs in missing_context and may require needs_more_evidence.
