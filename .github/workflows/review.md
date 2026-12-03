@@ -27,7 +27,7 @@ on:
       uses: actions/checkout@v7.0.1
       with:
         repository: canonical/openstack-agentic-skills
-        ref: 50d0ca4341cea9276cb06ff5d54365da1284c3c8
+        ref: 4bf6ee8d3b661c248f6d052d7842210977e031c4
         path: .review-admission
         persist-credentials: false
     - name: Authorize and pin the review request
@@ -84,7 +84,7 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           repository: canonical/openstack-agentic-skills
-          ref: 50d0ca4341cea9276cb06ff5d54365da1284c3c8
+          ref: 4bf6ee8d3b661c248f6d052d7842210977e031c4
           path: .review-notice
           persist-credentials: false
       - name: Explain maintainer approval for contributor PRs
@@ -149,7 +149,7 @@ steps:
     uses: actions/checkout@v7.0.1
     with:
       repository: canonical/openstack-agentic-skills
-      ref: 50d0ca4341cea9276cb06ff5d54365da1284c3c8
+      ref: 4bf6ee8d3b661c248f6d052d7842210977e031c4
       path: .review-tooling
       persist-credentials: false
   - name: Prepare Python runtime
