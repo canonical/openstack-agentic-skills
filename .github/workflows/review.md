@@ -202,7 +202,9 @@ post-steps:
     uses: actions/upload-artifact@v7.0.2
     with:
       name: review-report-${{ github.run_id }}-${{ github.run_attempt }}
-      path: /tmp/gh-aw/agent/review-report.json
+      path: |
+        /tmp/gh-aw/agent/review-report.json
+        /tmp/gh-aw/agent/review-failures.json
       if-no-files-found: error
       retention-days: 14
 ---
