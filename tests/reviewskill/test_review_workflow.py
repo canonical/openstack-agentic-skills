@@ -102,8 +102,11 @@ class ReviewWorkflowTests(unittest.TestCase):
         self.assertIn("steps.validate_recovery_envelopes.outcome == 'success'", upload)
         self.assertNotIn('continue-on-error: true', upload)
         self.assertIn('if-no-files-found: error', upload)
+        self.assertIn('/tmp/gh-aw/agent/review-failures.json', upload)
+        engine = (ROOT / '.github/workflows/shared/personality-engine.md').read_text()
+        self.assertIn('/tmp/gh-aw/agent/review-failures.json', engine)
         self.assertIn('name: review-report-${{ github.run_id }}-${{ github.run_attempt }}', upload)
-        self.assertIn('path: /tmp/gh-aw/agent/review-report.json', upload)
+        self.assertIn('path: |\n            /tmp/gh-aw/agent/review-report.json', upload)
         self.assertLess(lock.index('id: redact_secrets'), lock.index('id: publish_review_report'))
         self.assertLess(lock.index('id: validate_recovery_envelopes'), lock.index('id: publish_review_report'))
 

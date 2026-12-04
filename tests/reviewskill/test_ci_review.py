@@ -42,7 +42,79 @@ def complete_report():
                                       'findings': [], 'feedback': [], 'missing_context': []}} for role in ci.runner.ROLES]}
 
 
+def partial_report():
+    value = complete_report()
+    value['complete'] = False
+    value['roles'][1] = {'personality': 'sre', 'model': 'fixture/model', 'status': 'failed',
+                         'failure': {'code': 'invalid_assessment',
+                                     'validation_code': 'comment_metadata_invalid'}}
+    return value
+
+
 class CIReviewTests(unittest.TestCase):
+    def test_partial_review_publishes_valid_feedback_and_identifies_failed_reviewers(self):
+        value = partial_report()
+        value['roles'][1]['assessment'] = {'summary': 'INVALID_RESPONSE_MUST_NOT_POST'}
+        value['workflow_run_id'] = '123'
+        value['roles'][0]['assessment']['feedback'] = [{
+            'label': 'suggestion', 'blocking': False, 'merge_reason': None,
+            'title': 'Share the conversion', 'path': 'service.py', 'line': 2, 'side': 'head',
+            'explanation': 'Both new call sites duplicate the conversion.',
+            'requested_change': 'Use one conversion helper.', 'verification_needed': None}]
+        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD)
+        self.assertEqual(len(outputs), 2)
+        self.assertEqual(outputs[0][1]['event'], 'COMMENT')
+        self.assertIn('Incomplete automated review', outputs[0][1]['body'])
+        self.assertIn('4/5', outputs[0][1]['body'])
+        self.assertIn('SRE | Assessment failed', outputs[0][1]['body'])
+        self.assertIn('comment_metadata_invalid', outputs[0][1]['body'])
+        self.assertIn('https://github.com/example/repo/actions/runs/123', outputs[0][1]['body'])
+        self.assertIn('Share the conversion', outputs[1][1]['body'])
+        self.assertNotIn('INVALID_RESPONSE_MUST_NOT_POST', json.dumps(outputs))
+        for field in ['head_unchanged', 'comparison_unchanged', 'policy_unchanged']:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                ci.review_outputs({**value, field: False}, 'example/repo', '1', HEAD)
+
+    def test_all_failed_reviewers_publish_only_an_incomplete_notice(self):
+        value = partial_report()
+        value['roles'] = [{**value['roles'][1], 'personality': role} for role in ci.runner.ROLES]
+        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD)
+        self.assertEqual(len(outputs), 1)
+        self.assertIn('0/5', outputs[0][1]['body'])
+        self.assertIn('No valid reviewer assessments', outputs[0][1]['body'])
+        self.assertNotIn('**No blocking findings', outputs[0][1]['body'])
+
+    def test_partial_completion_submits_feedback_but_keeps_failure_exit_status(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp)/'report.json'
+            report.write_text(json.dumps(partial_report()))
+            arguments = ['review', '--repository', 'example/repo', '--number', '1',
+                         '--head', HEAD, '--report', str(report), '--gh-aw-completion']
+            with patch.object(sys, 'argv', arguments), patch.object(ci, 'execute', return_value=1), \
+                    patch.dict(os.environ, {'GITHUB_RUN_ATTEMPT': '1', 'REVIEW_PREPARATION_ATTEMPT': '1'}), \
+                    patch('subprocess.run') as submit:
+                self.assertEqual(ci.main(), 1)
+                submit.assert_called_once()
+                self.assertIn('Incomplete automated review', json.loads(submit.call_args.kwargs['input'])['body'])
+
+    def test_malformed_assessment_response_is_retained_without_repair(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp)/'attempt'; source.mkdir()
+            response = 'not JSON:\r\n{unfinished'
+            (source/'response.txt').write_text(response)
+            report = Path(tmp)/'publish/review-report.json'
+            ci.write_failure_diagnostics([{
+                'personality': 'sre', 'model': 'fixture/model', 'status': 'failed',
+                'failure_code': 'invalid_assessment_json', 'error_type': 'JSONDecodeError',
+                'error': 'Expecting value: line 1 column 1 (char 0)',
+                'artifact_dir': str(source)}], report, 'example/repo', '1', HEAD)
+            record = json.loads(report.with_name('review-failures.json').read_text())['roles'][0]
+            self.assertEqual(record['response'], response)
+            self.assertEqual(record['validation_error'], 'Expecting value: line 1 column 1 (char 0)')
+            self.assertNotIn('assessment', record)
+            ci.write_failure_diagnostics([{'status': 'valid'}], report, 'example/repo', '1', HEAD)
+            self.assertFalse(report.with_name('review-failures.json').exists())
+
     def test_opt_in_maintainer_policy_findings_publish_in_the_main_review_only(self):
         value = complete_report()
         assessment = {**value['roles'][0]['assessment'], 'personality': 'maintainer',
@@ -456,20 +528,25 @@ runpy.run_path(ci_path, run_name='__main__')
                         directory.mkdir(parents=True)
                         (directory / 'assessment.json').write_text('{"summary":"Fixture assessment"}')
                         (directory / 'raw-secret.log').write_text('DO_NOT_EXPORT_RAW_EVIDENCE')
+                        (directory / 'response.txt').write_text('EXACT_FAILED_RESPONSE')
+                        (directory / 'schema.json').write_text('{"type":"object"}')
+                        (directory / 'stderr.txt').write_text('UNRELATED_RUNTIME_SECRET')
                         results.append({'personality': role, 'model': 'fixture/model',
                                         'status': status, 'artifact_dir': str(directory),
                                         'failure_code': 'invalid_assessment',
-                                        'error_type': 'ValidationError', 'error': 'DO_NOT_EXPORT_RAW_EVIDENCE'})
+                                        'error_type': 'ValidationError',
+                                        'error': 'Blocking comments contradict the conclusion'})
                     return results, {'unchanged': unchanged, 'comparison_unchanged': unchanged,
                                      'comparison': COMPARISON}
                 log = io.StringIO()
                 with redirect_stderr(log), patch.object(ci.runner, 'metadata', return_value=info()), \
-                        patch.object(ci.runner, 'review_pr', side_effect=review), \
+                        patch.object(ci.runner, 'review_pr', side_effect=review) as review_pr, \
                         patch.dict(os.environ, {'OPENROUTER_API_KEY': 'synthetic-key', 'GH_TOKEN': 'synthetic-token',
                                                 'NODE_OPTIONS': 'synthetic', 'OPENCODE_CONFIG': 'synthetic'}):
                     original = os.environ.copy()
                     result = ci.execute('example/repo', '1', HEAD, 'public-default', report)
                     self.assertEqual(dict(os.environ), original)
+                self.assertFalse(review_pr.call_args.args[1].exists())
                 value = json.loads(report.read_text())
                 self.assertEqual(result, 0 if status == 'valid' and unchanged is True else 1)
                 self.assertEqual(value['complete'], result == 0)
@@ -485,7 +562,24 @@ runpy.run_path(ci_path, run_name='__main__')
                     self.assertIn('invalid_assessment (ValidationError)', log.getvalue())
                 self.assertNotIn('artifact_dir', report.read_text())
                 self.assertEqual(report.stat().st_mode & 0o777, 0o600)
-                self.assertEqual(list(report.parent.iterdir()), [report])
+                expected_files = [report]
+                if status == 'failed':
+                    diagnostics = report.with_name('review-failures.json')
+                    expected_files.append(diagnostics)
+                    records = json.loads(diagnostics.read_text())['roles']
+                    self.assertEqual(len(records), len(ci.runner.ROLES))
+                    for record in records:
+                        self.assertEqual(record['assessment'], {'summary': 'Fixture assessment'})
+                        self.assertEqual(record['response'], 'EXACT_FAILED_RESPONSE')
+                        self.assertEqual(record['schema'], {'type': 'object'})
+                        self.assertEqual(record['validation_error'], 'Blocking comments contradict the conclusion')
+                    self.assertEqual(diagnostics.stat().st_mode & 0o777, 0o600)
+                    self.assertEqual(diagnostics.parent.stat().st_mode & 0o777, 0o700)
+                    self.assertNotIn('UNRELATED_RUNTIME_SECRET', diagnostics.read_text())
+                    self.assertNotIn('DO_NOT_EXPORT_RAW_EVIDENCE', diagnostics.read_text())
+                    self.assertNotIn('Fixture assessment', report.read_text() + log.getvalue())
+                    self.assertNotIn('Blocking comments contradict the conclusion', report.read_text() + log.getvalue())
+                self.assertCountEqual(report.parent.iterdir(), expected_files)
                 self.assertFalse(list(root.glob('**/raw-secret.log')))
 
     def test_report_identifies_and_rechecks_the_reviewed_comparison(self):
