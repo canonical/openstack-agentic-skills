@@ -73,9 +73,11 @@ The authoritative report is `review-report.json` in the artifact named
 succeed for the job to pass. Failed roles include a failure code and
 exception class in the report and logs, with source-free validation codes
 (such as `file_inventory_mismatch` or `finding_location_invalid`) and numeric
-HTTP status codes for provider errors. Raw exception messages and model
-responses stay in temporary evidence and are deleted during CI cleanup. Failures before role results are assembled retain a
-small failure report, including an HTTP status when available. Expected
+HTTP status codes for provider errors. `review-failures.json` in the same artifact
+retains failed responses, assessments, schemas and exact validation errors when
+available. It is owner-only locally and secret-redacted before upload; raw diagnostics stay
+out of PR comments and job logs. Earlier failures retain a small failure report,
+including an HTTP status when available. Expected
 refusals use `pr_head_changed`, `pr_visibility_rejected`,
 `provider_credentials_missing` or `packet_too_large`; these still fail the
 review before inference. Inference cancellation stops child commands and
@@ -83,23 +85,23 @@ removes unpublished temporary evidence. Attempt-specific names avoid
 upload conflicts on partial retries. GitHub full reruns replace earlier
 artifacts, so download reports before rerunning. The compiler
 also retains standard diagnostic artifacts, including the `agent` bundle,
-according to repository retention settings. Raw review packets,
-bare Git repositories, model responses and OpenCode databases live in
-owner-only temporary directories and are deleted after the attempt.
-Successful runs publish one consolidated GitHub review through gh-aw's
+according to repository retention settings. Other model responses, raw packets,
+bare Git repositories and OpenCode databases remain owner-only and temporary.
+Fresh runs publish one consolidated GitHub review through gh-aw's
 native safe-output handlers. The main review shows each reviewer's verdict
 and all findings; up to ten findings are attached to code lines. Identical
 findings from multiple reviewers share one inline comment. Comments use
 RIGHT for head lines and LEFT for base lines, and the review is pinned to
 the admitted commit. Native publication falls back to review-body content
-when GitHub cannot anchor an inline comment. Each complete new run creates
+when GitHub cannot anchor an inline comment. Each published run creates
 a new review; earlier reviews remain in the PR history.
 
 Reviews use the informational `COMMENT` event. Recommendations to change
 the code appear in the summary, without casting an automatic approval or
-request-changes vote. The pipeline passes when review execution and
-publication succeed. Failed or stale assessments retain their report and
-fail the run without staging a completed review. Publication is disabled
+request-changes vote. Partial reviews identify failed reviewers, link to diagnostics
+and include only valid feedback; if none is valid, only an incomplete notice is
+posted. CI passes only when all assessments and publication succeed. A stale or
+uncheckable comparison or policy blocks publication. It is also disabled
 when preparation belongs to another workflow attempt, preventing stale
 artifacts from reposting reviews on partial reruns.
 

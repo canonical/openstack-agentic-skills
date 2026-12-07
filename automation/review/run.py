@@ -83,6 +83,35 @@ def write_usage(results, expected_roles, path):
     pending.replace(path)
 
 
+def write_failure_diagnostics(results, report, repository, number, head):
+    """Retain rejected public assessments separately from publishable feedback."""
+    failures = []
+    for result in results:
+        if result['status'] == 'valid':
+            continue
+        record = {key: result[key] for key in ('personality', 'model', 'status')}
+        if result.get('failure_code') in {'invalid_assessment', 'invalid_assessment_json'}:
+            record['validation_error'] = result.get('error')
+        for key in ('failure_code', 'error_type', 'validation_code'):
+            if key in result:
+                record[key] = result[key]
+        if result.get('artifact_dir'):
+            source = Path(result['artifact_dir'])
+            for name, key in [('response.txt', 'response'), ('assessment.json', 'assessment'),
+                              ('schema.json', 'schema')]:
+                path = source / name
+                if path.is_file():
+                    record[key] = path.read_bytes().decode('utf-8') if name == 'response.txt' else runner.read(path)
+        failures.append(record)
+    if failures:
+        private_directory(report.parent, exist_ok=True)
+        write_private(report.with_name('review-failures.json'), json.dumps({
+            'repository': repository, 'pr': int(number), 'head_sha': head, 'roles': failures},
+            indent=2, ensure_ascii=False) + '\n')
+    else:
+        report.with_name('review-failures.json').unlink(missing_ok=True)
+
+
 def execute(repository, number, head, profile, report, check_only=False, usage_report=None):
     if usage_report is not None and not check_only:
         usage_report.unlink(missing_ok=True)
@@ -111,6 +140,7 @@ def execute(repository, number, head, profile, report, check_only=False, usage_r
             results, checked = runner.review_pr(url, Path(directory) / 'evidence',
                                                public_only=True, expected_head=head, isolated=True,
                                                structured_output=True)
+            write_failure_diagnostics(results, report, repository, number, head)
             expected_roles = checked.get('expected_roles', list(runner.ROLES))
             if usage_report is not None:
                 write_usage(results, expected_roles, usage_report)
@@ -148,6 +178,9 @@ def execute(repository, number, head, profile, report, check_only=False, usage_r
                      'current_comparison': checked.get('current_comparison'), 'roles': roles,
                      'verification_boundary': 'Model inspection of a pinned source packet; '
                      'PR code and tests were not executed. Findings require human review.'}
+            run_id = previous.get('GITHUB_RUN_ID', '')
+            if re.fullmatch(r'[1-9][0-9]*', run_id):
+                value['workflow_run_id'] = run_id
             if 'expected_roles' in checked:
                 value['expected_roles'] = expected_roles
                 value['policy_unchanged'] = checked.get('policy_unchanged')
@@ -183,28 +216,48 @@ def review_outputs(value, repository, number, head):
     entries = runner.registry()
     expected = value.get('expected_roles', list(runner.ROLES))
     if (value.get('repository') != repository or value.get('pr') != int(number)
-            or value.get('head_sha') != head or value.get('complete') is not True
+            or value.get('head_sha') != head
             or value.get('head_unchanged') is not True or value.get('comparison_unchanged') is not True
             or value.get('policy_unchanged', True) is not True
             or len(set(expected)) != len(expected) or not set(runner.ROLES) <= set(expected)
             or any(r not in entries or 'pr-review' not in entries[r]['tasks'] for r in expected)
             or len(roles) != len(expected)
             or {r['personality'] for r in roles} != set(expected)
-            or any(r['status'] != 'valid' or r['assessment']['head_sha'] != head
-                   or r['assessment']['personality'] != r['personality'] for r in roles)):
-        raise ValueError('Only a complete review of the admitted revision can be published')
+            or any(r['status'] not in {'valid', 'failed'} for r in roles)
+            or any(r['assessment']['head_sha'] != head
+                   or r['assessment']['personality'] != r['personality']
+                   for r in roles if r['status'] == 'valid')
+            or value.get('complete') is not all(r['status'] == 'valid' for r in roles)):
+        raise ValueError('Only a fresh review with the admitted reviewer inventory can be published')
     labels = {r: definition['label'] for r, definition in entries.items()}
     verdicts = {'request_changes': 'Changes recommended', 'needs_more_evidence': 'More evidence needed',
                 'no_blocking_findings': 'No blocking findings'}
-    conclusions = {r['assessment']['conclusion'] for r in roles}
-    verdict = next(v for v in verdicts if v in conclusions)
+    valid = [r for r in roles if r['status'] == 'valid']
+    conclusions = {r['assessment']['conclusion'] for r in valid}
     url = f'https://github.com/{repository}'
+    if value['complete']:
+        verdict = next(v for v in verdicts if v in conclusions)
+        heading = f"**{verdicts[verdict]}.**"
+    else:
+        heading = (f'**Incomplete automated review: {len(valid)}/{len(roles)} assessments valid.**\n\n'
+                   'Failed reviewers were excluded; no overall review conclusion is available.')
+        if not valid:
+            heading += '\n\nNo valid reviewer assessments were produced.'
+        run_id = str(value.get('workflow_run_id', ''))
+        if re.fullmatch(r'[1-9][0-9]*', run_id):
+            heading += f'\n\nSee the [workflow run and diagnostic artifacts]({url}/actions/runs/{run_id}).'
+        heading += '\n\nRetry with Re-run all jobs or a fresh `/review FULL_HEAD_SHA` command.'
     lines = [f'Automated review of [{head[:12]}]({url}/commit/{head}).',
-             '', f"**{verdicts[verdict]}.**", '', '| Reviewer | Assessment | Findings |',
+             '', heading, '', '| Reviewer | Assessment | Findings |',
              '| --- | --- | --- |']
     findings = {}
     policy_findings = []
     for role in roles:
+        if role['status'] != 'valid':
+            code = role.get('failure', {}).get('validation_code')
+            detail = f' (`{code}`)' if code in runner.ASSESSMENT_CODES else ''
+            lines.append(f"| {labels[role['personality']]} | Assessment failed{detail} | — |")
+            continue
         assessment = role['assessment']; label = labels[role['personality']]
         runner.validate_review_comments(assessment)
         count = (len(assessment['findings']) + len(assessment.get('feedback', []))
@@ -288,9 +341,12 @@ def main():
         phase = 'review_execution'
         status = execute(args.repository, args.number, args.head, args.profile,
                          args.report, args.check_only, usage_report=usage_report)
-        if status == 0 and args.gh_aw_completion and not args.check_only:
+        if args.gh_aw_completion and not args.check_only:
             phase = 'completion_submission'
-            for tool, payload in review_outputs(runner.read(args.report), args.repository, args.number, args.head):
+            value = runner.read(args.report)
+            if (status == 0) != (value.get('complete') is True):
+                raise ValueError('Execution status contradicts the retained report')
+            for tool, payload in review_outputs(value, args.repository, args.number, args.head):
                 # Stdin avoids argv size limits and keeps model text out of process arguments.
                 subprocess.run(['safeoutputs', tool, '.'], input=json.dumps(payload), text=True,
                                check=True, capture_output=True, timeout=60)
