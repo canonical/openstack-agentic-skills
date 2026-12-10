@@ -1,5 +1,6 @@
 """Read-only, exact-revision GitHub PR snapshots. Never check out or execute PR code."""
 import ast
+import fnmatch
 import hashlib
 import json
 import os
@@ -13,6 +14,26 @@ import review_policy
 
 PR_URL = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pull/([1-9][0-9]*)/?\Z")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
+
+# Machine-generated dependency lockfiles. Their full base/head snapshots carry
+# no review signal beyond the diff (which keeps every change), but dominate the
+# packet: one uv.lock can double a large PR's evidence. Matched by name only —
+# never by size or content, so reviewable files cannot be excluded silently.
+GENERATED_FILE_PATTERNS = (
+    "*.lock",
+    "*.lockb",
+    "go.sum",
+    "gradle.lockfile",
+    "npm-shrinkwrap.json",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+)
+
+
+def is_generated_file(path):
+    """Return True for machine-generated lockfiles, matched by name only."""
+    name = path.rsplit("/", 1)[-1]
+    return any(fnmatch.fnmatchcase(name, pattern) for pattern in GENERATED_FILE_PATTERNS)
 
 
 class ReviewRefused(ValueError):
@@ -152,8 +173,10 @@ def prepare(url, out, context=(), max_bytes=2_000_000, info=None, include_mainte
         raise ReviewRefused('repository_policy_invalid', 'Invalid target-branch review policy') from None
     paths = git(bare, "diff", "--no-renames", "--name-only", "-z", merge_base, head).decode().split("\0")
     paths = [path for path in paths if path]
+    embedded = [path for path in paths if not is_generated_file(path)]
+    excluded = [path for path in paths if is_generated_file(path)]
     files = [{"path": path, "base": read_blob(bare, merge_base, path),
-              "head": read_blob(bare, head, path)} for path in paths]
+              "head": read_blob(bare, head, path)} for path in embedded]
     tree = set(filter(None, git(bare, "ls-tree", "-r", "--name-only", "-z", head).decode().split("\0")))
     for path in context:
         if path not in tree:
@@ -162,6 +185,8 @@ def prepare(url, out, context=(), max_bytes=2_000_000, info=None, include_mainte
     packet = {"visibility": visibility(info), "task": "pr-review", "url": url, "title": info["title"],
               "author_description": info.get("body") or "", "base_sha": base,
               "merge_base_sha": merge_base, "head_sha": head, "files": files,
+              "excluded_files": [{"path": path, "reason": "generated lockfile; diff only"}
+                                 for path in excluded],
               "context": [{"path": path, "head": read_blob(bare, head, path)} for path in sorted(extra)],
               "diff": git(bare, "diff", "--no-ext-diff", "--no-textconv", "--no-renames",
                           "--no-color", merge_base, head).decode("utf-8", errors="replace")}
@@ -180,7 +205,7 @@ def prepare(url, out, context=(), max_bytes=2_000_000, info=None, include_mainte
     write_private(out / "packet.json", encoded)
     write_private(out / "metadata.json", json.dumps({"url": url, "head": head, "base": base,
         "merge_base": merge_base, "packet_sha256": hashlib.sha256(encoded).hexdigest(),
-        "changed_files": paths, "context_files": sorted(extra)}, indent=2))
+        "changed_files": paths, "excluded_files": excluded, "context_files": sorted(extra)}, indent=2))
     return packet
 
 

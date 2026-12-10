@@ -9,7 +9,11 @@ not evidence that the implementation meets it.
 Review every changed file. HEAD and base content are provided for changed text
 files, plus one-hop statically resolved Python imports and explicitly selected
 context. Missing/deleted or binary content is marked; do not invent its behavior.
-A reviewed-file inventory means the change was considered, not proof of exhaustive
+Machine-generated lockfiles (uv.lock, package-lock.json, go.sum and similar) are
+listed in excluded_files and appear only in the diff: assess their dependency
+changes from the diff, and report concerns about them in missing_context or the
+summary rather than as line-anchored findings. A reviewed-file inventory means
+the change was considered, not proof of exhaustive
 semantic verification. State any evidence gaps.
 
 Return only one JSON object matching the supplied schema. No Markdown fences or
