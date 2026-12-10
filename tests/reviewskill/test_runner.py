@@ -333,6 +333,50 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(pr_evidence.imported_context(files, {'service/helper.py','service/__init__.py','other.py'}),
                          {'service/helper.py','service/__init__.py'})
 
+    def test_generated_file_patterns(self):
+        for path in ('uv.lock', 'poetry.lock', 'Cargo.lock', 'yarn.lock', 'Pipfile.lock',
+                     'pnpm-lock.yaml', 'package-lock.json', 'npm-shrinkwrap.json',
+                     'bun.lockb', 'go.sum', 'gradle.lockfile', 'sunbeam-python/uv.lock'):
+            self.assertTrue(pr_evidence.is_generated_file(path), path)
+        for path in ('src/app.py', 'docs/lock.md', 'locker.py', 'go.summ', 'lock',
+                     'package-lock.json.bak'):
+            self.assertFalse(pr_evidence.is_generated_file(path), path)
+
+    def test_generated_lockfiles_are_excluded_from_blobs_but_not_the_diff(self):
+        info = {'base': {'sha': 'b'*40, 'repo': {'private': False}},
+                'head': {'sha': 'a'*40, 'repo': {'private': False}}, 'title': 'Fixture'}
+        diff = ('diff --git a/src/app.py b/src/app.py\n'
+                '--- a/src/app.py\n+++ b/src/app.py\n@@ -1 +1 @@\n-old\n+new\n'
+                'diff --git a/uv.lock b/uv.lock\n'
+                '--- a/uv.lock\n+++ b/uv.lock\n@@ -1 +1 @@\n-old\n+new\n')
+
+        def git(repo, *args):
+            if args[0] == 'rev-parse':
+                return b'a'*40
+            if args[0] == 'diff' and '--name-only' in args:
+                return b'src/app.py\0uv.lock\0go.sum\0'
+            if args[0] == 'diff':
+                return diff.encode()
+            return b''
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(pr_evidence, 'github', return_value={
+                    'merge_base_commit': {'sha': 'b'*40}}), \
+                patch.object(pr_evidence, 'git', side_effect=git):
+            out = Path(tmp)/'snapshot'
+            packet = pr_evidence.prepare('https://github.com/example/repo/pull/1', out,
+                                          info=info)
+            metadata = json.loads((out/'metadata.json').read_text())
+        self.assertEqual([entry['path'] for entry in packet['files']], ['src/app.py'])
+        self.assertEqual([entry['path'] for entry in packet['excluded_files']],
+                         ['uv.lock', 'go.sum'])
+        self.assertIn('diff --git a/uv.lock b/uv.lock', packet['diff'])
+        self.assertEqual(metadata['changed_files'], ['src/app.py', 'uv.lock', 'go.sum'])
+        self.assertEqual(metadata['excluded_files'], ['uv.lock', 'go.sum'])
+        schema = json.loads((ENGINE_ROOT / 'runtime/schemas/pr-packet.schema.json').read_text())
+        from jsonschema import Draft202012Validator
+        Draft202012Validator(schema).validate(packet)
+
     def test_collection_refusals_do_not_write_a_packet(self):
         info = {'base': {'sha': 'b'*40, 'repo': {'private': False}},
                 'head': {'sha': 'a'*40, 'repo': {'private': False}}, 'title': 'Fixture'}
