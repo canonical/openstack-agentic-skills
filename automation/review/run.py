@@ -252,6 +252,7 @@ def review_outputs(value, repository, number, head):
              '| --- | --- | --- |']
     findings = {}
     policy_findings = []
+    standalone_gaps = []
     for role in roles:
         if role['status'] != 'valid':
             code = role.get('failure', {}).get('validation_code')
@@ -259,7 +260,9 @@ def review_outputs(value, repository, number, head):
             lines.append(f"| {labels[role['personality']]} | Assessment failed{detail} | — |")
             continue
         assessment = role['assessment']; label = labels[role['personality']]
-        runner.validate_review_comments(assessment)
+        gaps = runner.validate_review_comments(assessment)
+        standalone_gaps.extend(f'- {label}: {description}'
+                               for description in runner.unreferenced_gaps(assessment, gaps))
         count = (len(assessment['findings']) + len(assessment.get('feedback', []))
                  + len(assessment.get('policy_findings', [])))
         lines.append(f"| {label} | {verdicts[assessment['conclusion']]} | {count} |")
@@ -272,16 +275,19 @@ def review_outputs(value, repository, number, head):
             for identifier in finding['check_ids']:
                 check = checks[identifier]; revision = check.get('sha', check.get('candidate', head))
                 refs.append(f'[{identifier}]({url}/commit/{revision})')
-            discussion = runner.comment_discussion(finding, 'recommendation').replace('\n', '\n  ')
+            gap = gaps.get(finding['missing_context_reference'])
+            discussion = runner.comment_discussion(finding, 'recommendation', gap=gap).replace('\n', '\n  ')
             policy_findings.append(f"- **{runner.comment_title(finding, finding['summary'])}** "
                                    + f"({label}; `{finding['rule_id']}`).\n\n  " + discussion
                                    + '\n\n  Evidence: ' + ', '.join(refs) + '.')
         for finding in [*assessment['findings'], *assessment.get('feedback', [])]:
+            # IDs are local to a reviewer; compare the evidence each question actually needs.
+            gap = gaps.get(finding.get('missing_context_reference'))
             key = tuple(finding.get(name) for name in ('label', 'path', 'side', 'line', 'title',
                          'trigger', 'mechanism', 'consequence', 'evidence', 'verification_needed',
-                         'explanation', 'requested_change', 'missing_context_reference'))
+                         'explanation', 'requested_change')) + (gap,)
             if key not in findings:
-                findings[key] = {**finding, 'reviewers': []}
+                findings[key] = {**finding, 'gap': gap, 'reviewers': []}
             if label not in findings[key]['reviewers']:
                 findings[key]['reviewers'].append(label)
             if finding['blocking']:
@@ -295,18 +301,20 @@ def review_outputs(value, repository, number, head):
         revision = head if finding['side'] == 'head' else value['merge_base_sha']
         link = f"{url}/blob/{revision}/{quote(finding['path'], safe='/')}#L{finding['line']}"
         reviewers = ', '.join(finding['reviewers'])
-        discussion = runner.comment_discussion(finding).replace('\n', '\n  ')
+        discussion = runner.comment_discussion(finding, gap=finding['gap'])
         lines.append(f"- **{title}** — [{finding['path']}:{finding['line']}]({link}) ({reviewers})."
-                     + '\n\n  ' + discussion)
-        body = (f"{title}\n\n{runner.comment_discussion(finding)}"
+                     + '\n\n  ' + discussion.replace('\n', '\n  '))
+        body = (f"{title}\n\n{discussion}"
                 f"\n\n_Reported by {reviewers}; static inspection, not reproduced._")
         if len(comments) < MAX_INLINE_COMMENTS:
             comments.append(('create_pull_request_review_comment', {
                 'pull_request_number': int(number), 'path': finding['path'], 'line': finding['line'],
                 'side': 'RIGHT' if finding['side'] == 'head' else 'LEFT', 'body': body}))
-    lines += ['', 'PR code and tests were not executed. Findings require human review.']
     if policy_findings:
-        lines[-2:-2] = ['', 'Repository policy:', '', *policy_findings]
+        lines += ['', 'Repository policy:', '', *policy_findings]
+    if standalone_gaps:
+        lines += ['', 'Missing evidence:', '', *standalone_gaps]
+    lines += ['', 'PR code and tests were not executed. Findings require human review.']
     # Buffer the summary first so a later staging failure cannot leave only
     # inline comments. Native gh-aw submits the buffered body and comments together.
     return [('submit_pull_request_review', {'pull_request_number': int(number), 'event': 'COMMENT',

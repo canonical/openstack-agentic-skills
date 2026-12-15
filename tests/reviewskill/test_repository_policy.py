@@ -374,9 +374,8 @@ class RepositoryPolicyTests(unittest.TestCase):
                 runner.validate_assessment(altered, 'pr-review', evidence, 'maintainer', schema)
 
         value['conclusion'] = 'needs_more_evidence'
-        value['missing_context'] = ['Upstream replay history is unavailable.']
-        value['policy_findings'][0].update(label='question',
-            missing_context_reference=value['missing_context'][0])
+        value['missing_context'] = [{'id': 'M1', 'description': 'Upstream replay history is unavailable.'}]
+        value['policy_findings'][0].update(label='question', missing_context_reference='M1')
         packet['maintainer_checks'][0]['status'] = 'unknown'
         runner.validate_assessment(value, 'pr-review', packet, 'maintainer', schema)
         packet['maintainer_checks'][0]['status'] = 'clean'
