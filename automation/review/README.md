@@ -68,6 +68,8 @@ tips remain recorded for provenance. A changed comparison, inconclusive
 recheck or failed role makes the report incomplete and the run fail.
 Findings still require human review.
 
+For an added or deleted file, the packet replaces the diff hunk with a reference only when the matching head or base snapshot contains the full text. Otherwise it keeps Git’s diff, as it does for modified files. The packet byte limit still applies; the runner never truncates a snapshot to fit it.
+
 The authoritative report is `review-report.json` in the artifact named
 `review-report-RUN_ID-RUN_ATTEMPT`, capped at 128 KiB. Publication must
 succeed for the job to pass. Failed roles include a failure code and

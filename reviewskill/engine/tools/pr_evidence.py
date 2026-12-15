@@ -99,7 +99,7 @@ def git(repo, *args):
 
 
 def read_blob(repo, revision, path):
-    record = git(repo, "ls-tree", "-z", revision, "--", path)
+    record = git(repo, "--literal-pathspecs", "ls-tree", "-z", revision, "--", path)
     if not record:
         return None
     object_type = record.split(b"\t", 1)[0].split()[1]
@@ -149,6 +149,44 @@ def imported_context(files, tree):
     return wanted
 
 
+def _reference_full_file_snapshot(file_diff, files_by_path):
+    """Replace a whole-file text hunk with a pointer to its copy in packet['files']."""
+    hunk = file_diff.find("\n@@ ")
+    if hunk == -1:
+        return file_diff
+    header = file_diff[:hunk]
+
+    # Only additions and deletions duplicate a whole snapshot. For a
+    # modification the hunk shows what changed between the two snapshots.
+    mode = re.search(r"^(new file|deleted file) mode (?:100644|100755|120000)$", header, re.MULTILINE)
+    if not mode:
+        return file_diff
+
+    side, marker = ("head", "+++ ") if mode.group(1) == "new file" else ("base", "--- ")
+    for line in header.split("\n"):
+        if not line.startswith(marker):
+            continue
+        # Git C-quotes unusual path bytes and tab-terminates unquoted names with spaces.
+        path = line[len(marker):].removesuffix("\t")
+        if path.startswith('"'):
+            path = ast.literal_eval("b" + path).decode("utf-8")
+        snapshot = files_by_path.get(path[2:], {}).get(side)
+        if snapshot is not None and "content" in snapshot:
+            return f"{header}\n[Full file content in files[].{side}]"
+    return file_diff
+
+
+def packet_diff(repo, base, head, files):
+    files_by_path = {entry["path"]: entry for entry in files}
+    patch = git(repo, "-c", "core.quotePath=true", "diff", "--no-ext-diff", "--no-textconv",
+                "--no-renames", "--no-color", "--src-prefix=a/", "--dst-prefix=b/",
+                base, head).decode("utf-8", errors="replace")
+    # Hunk lines are prefixed, so even source containing "diff --git" cannot
+    # start a file section.
+    boundary = "\ndiff --git "
+    return boundary.join(_reference_full_file_snapshot(section, files_by_path) for section in patch.split(boundary))
+
+
 def prepare(url, out, context=(), max_bytes=2_000_000, info=None, include_maintenance=False):
     owner, repository, number = parse_url(url)
     info = metadata(url) if info is None else info
@@ -188,8 +226,7 @@ def prepare(url, out, context=(), max_bytes=2_000_000, info=None, include_mainte
               "excluded_files": [{"path": path, "reason": "generated lockfile; diff only"}
                                  for path in excluded],
               "context": [{"path": path, "head": read_blob(bare, head, path)} for path in sorted(extra)],
-              "diff": git(bare, "diff", "--no-ext-diff", "--no-textconv", "--no-renames",
-                          "--no-color", merge_base, head).decode("utf-8", errors="replace")}
+              "diff": packet_diff(bare, merge_base, head, files)}
     packet['base_ref'] = info.get('base', {}).get('ref', '')
     packet['repository_policy'] = policy
     packet['policy_rules'] = review_policy.rules(policy, packet['base_ref'])

@@ -355,7 +355,7 @@ class RunnerTests(unittest.TestCase):
                 return b'a'*40
             if args[0] == 'diff' and '--name-only' in args:
                 return b'src/app.py\0uv.lock\0go.sum\0'
-            if args[0] == 'diff':
+            if 'diff' in args:
                 return diff.encode()
             return b''
 
@@ -376,6 +376,47 @@ class RunnerTests(unittest.TestCase):
         schema = json.loads((ENGINE_ROOT / 'runtime/schemas/pr-packet.schema.json').read_text())
         from jsonschema import Draft202012Validator
         Draft202012Validator(schema).validate(packet)
+
+    def test_packet_diff_references_only_fully_snapshotted_hunks(self):
+        added = ("diff --git a/run b/run\nnew file mode 100755\nindex 000..abc\n"
+                 "--- /dev/null\n+++ b/run\n@@ -0,0 +1 @@\n+diff --git is source \ufffd\n")
+        deleted = ("diff --git a/old b/old\ndeleted file mode 100644\nindex def..000\n"
+                   "--- a/old\n+++ /dev/null\n@@ -1 +0,0 @@\n-old source\n")
+        modified = ("diff --git a/change b/change\nindex abc..def 100644\n"
+                    "--- a/change\n+++ b/change\n@@ -1 +1 @@\n-old\n+new\n")
+        gitlink = added.replace("100755", "160000").replace("+diff --git is source \ufffd", "+Subproject commit abc")
+        invalid = added.replace("b/run", "b/binary").encode().replace("\ufffd".encode(), b"\xff")
+        missing = added.replace("b/run", "b/missing")
+        raw = (added + deleted + modified + gitlink + missing).encode() + invalid
+        files = [{"path": "run", "head": {"content": "diff --git is source \ufffd\n"}},
+                 {"path": "old", "base": {"content": "old source\n"}},
+                 {"path": "missing", "head": None},
+                 {"path": "binary", "head": {"binary": True}}]
+        with patch.object(pr_evidence, "git", return_value=raw):
+            diff = pr_evidence.packet_diff(None, "base", "head", files)
+        self.assertIn("new file mode 100755", diff)
+        self.assertIn("+++ b/run\n[Full file content in files[].head]", diff)
+        self.assertIn("+++ /dev/null\n[Full file content in files[].base]", diff)
+        self.assertNotIn("+++ b/run\n@@", diff.split(modified)[0])
+        self.assertNotIn("-old source", diff)
+        self.assertIn(modified + gitlink + missing + invalid.decode(errors="replace"), diff)
+
+    def test_packet_diff_preserves_literal_git_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            base = pr_evidence.git(repo, "write-tree").decode().strip()
+            paths = [":(literal)example", "tab\tand café", "has space"]
+            text = "valid UTF-8 with \ufffd\n"
+            for path in paths:
+                (repo / path).write_text(text, encoding="utf-8")
+            pr_evidence.git(repo, "add", "--all")
+            head = pr_evidence.git(repo, "write-tree").decode().strip()
+            files = [{"path": path, "head": pr_evidence.read_blob(repo, head, path)} for path in paths]
+            self.assertEqual([entry["head"]["content"] for entry in files], [text] * len(paths))
+            diff = pr_evidence.packet_diff(repo, base, head, files)
+            self.assertNotIn(text, diff)
+            self.assertEqual(diff.count("[Full file content in files[].head]"), len(paths))
 
     def test_collection_refusals_do_not_write_a_packet(self):
         info = {'base': {'sha': 'b'*40, 'repo': {'private': False}},
