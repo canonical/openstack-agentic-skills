@@ -112,7 +112,8 @@ def write_failure_diagnostics(results, report, repository, number, head):
         report.with_name('review-failures.json').unlink(missing_ok=True)
 
 
-def execute(repository, number, head, profile, report, check_only=False, usage_report=None):
+def execute(repository, number, head, profile, report, check_only=False, usage_report=None,
+            review_patches=None):
     if usage_report is not None and not check_only:
         usage_report.unlink(missing_ok=True)
     url = target(repository, number, head, profile)
@@ -139,7 +140,7 @@ def execute(repository, number, head, profile, report, check_only=False, usage_r
                 os.environ[f'XDG_{kind}_HOME'] = str(home / kind.lower())
             results, checked = runner.review_pr(url, Path(directory) / 'evidence',
                                                public_only=True, expected_head=head, isolated=True,
-                                               structured_output=True)
+                                               structured_output=True, review_patches=review_patches)
             write_failure_diagnostics(results, report, repository, number, head)
             expected_roles = checked.get('expected_roles', list(runner.ROLES))
             if usage_report is not None:
@@ -210,7 +211,37 @@ def execute(repository, number, head, profile, report, check_only=False, usage_r
         os.environ.update(previous)
 
 
-def review_outputs(value, repository, number, head):
+def _patch_locations(patch):
+    """Yield GitHub review coordinates only for complete unified diff hunks."""
+    for hunk in re.split(r'(?m)^@@ ', patch)[1:]:
+        header, _, body = hunk.partition('\n')
+        match = re.fullmatch(r'-(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@.*', header)
+        if not match:
+            continue
+        old, old_count, new, new_count = map(int, match.groups('1'))
+        left, right = old, new
+        deleted = []
+        for line in body.removesuffix('\n').split('\n'):
+            if line.startswith('-'):
+                deleted.append(left)
+                left += 1
+            elif line.startswith('+'):
+                right += 1
+            elif line.startswith(' '):
+                left += 1
+                right += 1
+            elif line != r'\ No newline at end of file':
+                break
+        else:
+            # A truncated patch may still contain earlier complete hunks.
+            if left == old + old_count and right == new + new_count:
+                for line in deleted:
+                    yield 'base', line
+                for line in range(new, right):
+                    yield 'head', line
+
+
+def review_outputs(value, repository, number, head, patches):
     """Format validated assessments for gh-aw's buffered review publisher."""
     roles = value.get('roles', [])
     entries = runner.registry()
@@ -287,6 +318,11 @@ def review_outputs(value, repository, number, head):
             if finding['blocking']:
                 findings[key].update(blocking=True, merge_reason=finding['merge_reason'])
     ordered = sorted(findings.values(), key=lambda f: (not f['blocking'], f['path'], f['line'], f['side']))
+    locations = {}
+    for finding in ordered:
+        locations.setdefault(finding['path'], set()).add((finding['side'], finding['line']))
+    for path, wanted in locations.items():
+        wanted.intersection_update(_patch_locations(patches.get(path, '')))
     comments = []
     if ordered:
         lines += ['', 'Findings (model recommendations requiring human review):', '']
@@ -295,12 +331,13 @@ def review_outputs(value, repository, number, head):
         revision = head if finding['side'] == 'head' else value['merge_base_sha']
         link = f"{url}/blob/{revision}/{quote(finding['path'], safe='/')}#L{finding['line']}"
         reviewers = ', '.join(finding['reviewers'])
-        discussion = runner.comment_discussion(finding).replace('\n', '\n  ')
+        discussion = runner.comment_discussion(finding)
         lines.append(f"- **{title}** — [{finding['path']}:{finding['line']}]({link}) ({reviewers})."
-                     + '\n\n  ' + discussion)
-        body = (f"{title}\n\n{runner.comment_discussion(finding)}"
-                f"\n\n_Reported by {reviewers}; static inspection, not reproduced._")
-        if len(comments) < MAX_INLINE_COMMENTS:
+                     + '\n\n  ' + discussion.replace('\n', '\n  '))
+        if (len(comments) < MAX_INLINE_COMMENTS
+                and (finding['side'], finding['line']) in locations[finding['path']]):
+            body = (f"{title}\n\n{discussion}"
+                    f"\n\n_Reported by {reviewers}; static inspection, not reproduced._")
             comments.append(('create_pull_request_review_comment', {
                 'pull_request_number': int(number), 'path': finding['path'], 'line': finding['line'],
                 'side': 'RIGHT' if finding['side'] == 'head' else 'LEFT', 'body': body}))
@@ -339,14 +376,15 @@ def main():
             phase = 'retry_validation'
             require_current_preparation()
         phase = 'review_execution'
+        patches = {} if args.gh_aw_completion else None
         status = execute(args.repository, args.number, args.head, args.profile,
-                         args.report, args.check_only, usage_report=usage_report)
+                         args.report, args.check_only, usage_report=usage_report, review_patches=patches)
         if args.gh_aw_completion and not args.check_only:
             phase = 'completion_submission'
             value = runner.read(args.report)
             if (status == 0) != (value.get('complete') is True):
                 raise ValueError('Execution status contradicts the retained report')
-            for tool, payload in review_outputs(value, args.repository, args.number, args.head):
+            for tool, payload in review_outputs(value, args.repository, args.number, args.head, patches):
                 # Stdin avoids argv size limits and keeps model text out of process arguments.
                 subprocess.run(['safeoutputs', tool, '.'], input=json.dumps(payload), text=True,
                                check=True, capture_output=True, timeout=60)

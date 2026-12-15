@@ -87,14 +87,17 @@ artifacts, so download reports before rerunning. The compiler
 also retains standard diagnostic artifacts, including the `agent` bundle,
 according to repository retention settings. Other model responses, raw packets,
 bare Git repositories and OpenCode databases remain owner-only and temporary.
-Fresh runs publish one consolidated GitHub review through gh-aw's
-native safe-output handlers. The main review shows each reviewer's verdict
-and all findings; up to ten findings are attached to code lines. Identical
-findings from multiple reviewers share one inline comment. Comments use
-RIGHT for head lines and LEFT for base lines, and the review is pinned to
-the admitted commit. Native publication falls back to review-body content
-when GitHub cannot anchor an inline comment. Each published run creates
-a new review; earlier reviews remain in the PR history.
+
+Each fresh run publishes a new GitHub review pinned to the admitted commit.
+The summary shows each reviewer's verdict and all findings.
+Earlier reviews remain in the PR history.
+
+Up to ten findings appear inline on verified lines of GitHub's pinned diff.
+Additions and context appear on the right, deletions on the left.
+Only findings in complete diff hunks count toward the inline limit.
+All other findings stay in the summary only.
+Identical findings from multiple reviewers share one inline comment.
+If GitHub still rejects an anchor, gh-aw falls back to a body-only review.
 
 Reviews use the informational `COMMENT` event. Recommendations to change
 the code appear in the summary, without casting an automatic approval or

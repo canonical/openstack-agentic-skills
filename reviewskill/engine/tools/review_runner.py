@@ -545,7 +545,8 @@ def validate_roles(roles, config, model=None, task='pr-review'):
 
 
 def review_pr(url, out, config=None, context=(), roles=None, timeout=900,
-              public_only=False, expected_head=None, isolated=False, structured_output=False):
+              public_only=False, expected_head=None, isolated=False, structured_output=False,
+              review_patches=None):
     config = config or configuration()
     explicit_roles = roles is not None
     roles = tuple(roles) if explicit_roles else default_roles(config)
@@ -575,7 +576,7 @@ def review_pr(url, out, config=None, context=(), roles=None, timeout=900,
                 runtime_config(settings, schema=schema_for('pr-review', role, config))
     out = Path(out).resolve()
     private_directory(out, exist_ok=False)
-    prep_options = {'info': info}
+    prep_options = {'info': info, 'review_patches': review_patches}
     if any(registry(config)[r].get('policy_findings') for r in roles):
         prep_options['include_maintenance'] = True
     packet = prepare(url, out / "snapshot", context, config["max_packet_bytes"], **prep_options)

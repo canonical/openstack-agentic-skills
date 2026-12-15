@@ -149,7 +149,8 @@ def imported_context(files, tree):
     return wanted
 
 
-def prepare(url, out, context=(), max_bytes=2_000_000, info=None, include_maintenance=False):
+def prepare(url, out, context=(), max_bytes=2_000_000, info=None, include_maintenance=False,
+            review_patches=None):
     owner, repository, number = parse_url(url)
     info = metadata(url) if info is None else info
     base, head = info["base"]["sha"], info["head"]["sha"]
@@ -157,6 +158,12 @@ def prepare(url, out, context=(), max_bytes=2_000_000, info=None, include_mainte
     merge_base = comparison["merge_base_commit"]["sha"]
     if not SHA.fullmatch(merge_base):
         raise ValueError("Invalid merge base")
+    # GitHub's hunks can differ from the local --no-renames diff. Keep them
+    # out of the model packet and report, and never refetch a moving PR diff.
+    if review_patches is not None:
+        for file in comparison.get('files', []):
+            if file.get('patch'):
+                review_patches[file['filename']] = file['patch']
     out = Path(out)
     private_directory(out, exist_ok=False)
     bare = out / "repository.git"
