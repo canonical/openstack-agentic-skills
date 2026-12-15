@@ -42,16 +42,43 @@ class ConventionalCommentsTests(unittest.TestCase):
             with self.subTest(extra=extra), self.assertRaises(ValidationError):
                 self.validate(bad)
 
-    def test_questions_must_identify_the_specific_declared_evidence_gap(self):
-        value = assessment(); comment = feedback()
-        comment.update(label='question', title='What unit does the external API accept?',
-                       missing_context_reference='Vendor API timeout contract is unavailable.')
-        value.update(feedback=[comment], missing_context=[comment['missing_context_reference']])
+    def test_questions_must_identify_one_declared_evidence_gap_by_id(self):
+        value = assessment()
+        gap = {'id': 'M1', 'description': 'Vendor API timeout contract is unavailable.'}
+        question = dict(feedback(), label='question', missing_context_reference='M1')
+        value.update(feedback=[question], missing_context=[gap])
         self.validate(value)
-        value['missing_context'] = ['Some unrelated gap']
-        with self.assertRaises(runner.AssessmentError) as error:
+        for reference in (None, 'M2'):
+            question['missing_context_reference'] = reference
+            with self.subTest(reference=reference), self.assertRaises(runner.AssessmentError) as error:
+                self.validate(value)
+            self.assertEqual(error.exception.code, 'comment_metadata_invalid')
+        for reference in ('', gap['description'], 'Vendor API timeout'):
+            question['missing_context_reference'] = reference
+            with self.subTest(reference=reference), self.assertRaises(ValidationError):
+                self.validate(value)
+        del question['missing_context_reference']
+        with self.assertRaises(ValidationError):
             self.validate(value)
-        self.assertEqual(error.exception.code, 'comment_metadata_invalid')
+        value['feedback'] = [dict(feedback(), missing_context_reference='M1')]
+        with self.assertRaises(runner.AssessmentError):
+            self.validate(value)
+
+    def test_gap_declarations_are_unambiguous_even_without_questions(self):
+        value = assessment()
+        gap = {'id': 'M1', 'description': 'Vendor API contract'}
+        for gaps in ([gap, dict(gap, description='Some unrelated gap')], [gap, gap]):
+            value['missing_context'] = gaps
+            with self.subTest(gaps=gaps), self.assertRaises(runner.AssessmentError) as error:
+                self.validate(value)
+            self.assertEqual(error.exception.code, 'comment_metadata_invalid')
+        for invalid in (gap['description'], {'id': 'M1'}, dict(gap, id=''),
+                        dict(gap, description=''), dict(gap, description=' \t')):
+            value['missing_context'] = [invalid]
+            with self.subTest(gap=invalid), self.assertRaises(ValidationError):
+                self.validate(value)
+            with self.assertRaises(ValueError):
+                runner.validate_review_comments(value)
 
     def test_feedback_requires_valid_changed_source_locations(self):
         for changes in [{'path': 'unprovided.py'}, {'line': 5}, {'side': 'base'}]:
@@ -76,8 +103,8 @@ class ConventionalCommentsTests(unittest.TestCase):
     def test_blocking_question_requires_more_evidence_not_a_proven_defect_verdict(self):
         value = assessment(); comment = feedback()
         comment.update(label='question', blocking=True, merge_reason='Compatibility is unresolved.',
-                       missing_context_reference='Vendor API contract unavailable.')
-        value.update(feedback=[comment], missing_context=[comment['missing_context_reference']],
+                       missing_context_reference='M1')
+        value.update(feedback=[comment], missing_context=[{'id': 'M1', 'description': 'Vendor API contract unavailable.'}],
                      conclusion='needs_more_evidence')
         self.validate(value)
         value['conclusion'] = 'request_changes'

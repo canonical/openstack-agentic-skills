@@ -57,7 +57,8 @@ class QATests(unittest.TestCase):
         pr={'head_sha':'a'*40,'files':[{'path':'file.py','head':{'line_count':1},'base':None}]}
         assessment={'head_sha':'a'*40,'personality':'qa-tester','conclusion':'needs_more_evidence',
                     'summary':'Fixture only','findings':[],'feedback':[],'security_notes':[],
-                    'verification_boundary':'No tests executed','reviewed_files':['file.py'],'missing_context':['Test execution']}
+                    'verification_boundary':'No tests executed','reviewed_files':['file.py'],
+                    'missing_context':[{'id':'M1','description':'Test execution'}]}
         schema=runner.schema_for('pr-review','qa-tester')
         runner.validate_assessment(assessment,'pr-review',pr,'qa-tester',schema)
         assessment['reviewed_files']=[]

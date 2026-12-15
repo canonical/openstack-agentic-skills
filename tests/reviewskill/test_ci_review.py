@@ -133,6 +133,13 @@ class CIReviewTests(unittest.TestCase):
         self.assertIn('| Maintainer | Changes recommended | 1 |', outputs[0][1]['body'])
         self.assertIn('**chore (blocking): Adaptation rationale is missing**', outputs[0][1]['body'])
         self.assertIn('/commit/'+HEAD, outputs[0][1]['body'])
+        assessment.update(conclusion='needs_more_evidence',
+                          missing_context=[{'id': 'M1', 'description': 'Upstream replay history is unavailable.'}])
+        assessment['policy_findings'][0].update(label='question', missing_context_reference='M1')
+        value['maintainer_checks'][0]['status'] = 'unknown'
+        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD)
+        self.assertEqual(len(outputs), 1)
+        self.assertIn('Missing evidence: Upstream replay history is unavailable.', outputs[0][1]['body'])
         value['policy_unchanged'] = False
         with self.assertRaises(ValueError):
             ci.review_outputs(value, 'example/repo', '1', HEAD)
@@ -221,6 +228,41 @@ class CIReviewTests(unittest.TestCase):
         self.assertEqual(len(outputs), 11)
         self.assertIn('Finding 11', outputs[0][1]['body'])
 
+    def test_qa_gap_edits_preserve_the_question_and_data_integrity_suggestion(self):
+        value = complete_report()
+        role = next(r for r in value['roles'] if r['personality'] == 'qa-tester')
+        assessment = role['assessment']
+        packet = {'url': URL, 'head_sha': HEAD, 'files': [{'path': 'rbd.robot', 'head': {'line_count': 2}}]}
+        question = {'label': 'question', 'blocking': False, 'merge_reason': None,
+                    'title': 'Does the harness connect hardware-observe?',
+                    'path': 'rbd.robot', 'line': 1, 'side': 'head',
+                    'evidence': 'Install And Bootstrap MicroCeph',
+                    'explanation': 'The test delegates setup to the harness.',
+                    'requested_change': 'Confirm the plug is connected for rbd.',
+                    'verification_needed': None, 'missing_context_reference': 'M1'}
+        suggestion = {**question, 'label': 'suggestion', 'line': 2, 'missing_context_reference': None,
+                      'title': 'Test data integrity', 'evidence': 'The test reads the device.',
+                      'explanation': 'A successful read does not verify the contents.',
+                      'requested_change': 'Compare the bytes read with the bytes written.'}
+        gap = {'id': 'M1', 'description': 'Implementation of Install And Bootstrap MicroCeph keyword '
+               'in the harness resource file to determine if it connects the hardware-observe plug for the rbd app.'}
+        assessment.update(reviewed_files=['rbd.robot'], verification_boundary='Static review', security_notes=[],
+                          missing_context=[gap], feedback=[question, suggestion])
+        schema = ci.runner.schema_for('pr-review', 'qa-tester')
+        ci.runner.validate_assessment(assessment, 'pr-review', packet, 'qa-tester', schema)
+        gap['description'] = 'Does Install And Bootstrap MicroCeph connect hardware-observe for the rbd app?'
+        ci.runner.validate_assessment(assessment, 'pr-review', packet, 'qa-tester', schema)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / 'assessment.json').write_text(json.dumps(assessment))
+            draft = ci.runner.render_comment(packet, [{**role, 'actual_model': role['model'], 'artifact_dir': tmp}])
+        summary, inline_question, inline_suggestion = ci.review_outputs(value, 'example/repo', '1', HEAD)
+        for report in (draft, summary[1]['body'], inline_question[1]['body']):
+            self.assertIn('question (non-blocking): ' + question['title'], report)
+            self.assertEqual(report.count(gap['description']), 1)
+        for report in (draft, summary[1]['body'], inline_suggestion[1]['body']):
+            self.assertIn('suggestion (non-blocking): Test data integrity', report)
+        self.assertNotIn(gap['description'], inline_suggestion[1]['body'])
+
     def test_questions_and_suggestions_publish_without_defect_fields(self):
         value = complete_report()
         question = {'label': 'question', 'title': 'Does the vendor accept seconds?',
@@ -228,12 +270,12 @@ class CIReviewTests(unittest.TestCase):
                     'explanation': 'The vendor API is not in the supplied evidence.',
                     'requested_change': 'Provide the versioned API contract.',
                     'path': 'service.py', 'line': 2, 'side': 'head', 'evidence': 'Client call',
-                    'verification_needed': None, 'missing_context_reference': 'Vendor API contract'}
+                    'verification_needed': None, 'missing_context_reference': 'M1'}
         suggestion = {**question, 'label': 'suggestion', 'blocking': False,
                       'merge_reason': None, 'missing_context_reference': None,
                       'title': 'Share the conversion', 'requested_change': 'Use one conversion helper.'}
         value['roles'][0]['assessment'].update(conclusion='needs_more_evidence',
-            missing_context=['Vendor API contract'], feedback=[suggestion, question])
+            missing_context=[{'id': 'M1', 'description': 'Vendor API contract'}], feedback=[suggestion, question])
         outputs = ci.review_outputs(value, 'example/repo', '1', HEAD)
         self.assertEqual(len(outputs), 3)
         self.assertEqual(outputs[0][1]['event'], 'COMMENT')
@@ -242,6 +284,18 @@ class CIReviewTests(unittest.TestCase):
         self.assertIn('suggestion (non-blocking): Share the conversion', outputs[2][1]['body'])
         self.assertIn('Blocking reason: The timeout contract is unresolved.', outputs[0][1]['body'])
         self.assertNotIn('Verification:', outputs[1][1]['body'])
+        # Identical local IDs can mean different things, and different IDs can mean the same thing.
+        for role, identifier, description in [(1, 'M2', 'Vendor API contract'), (2, 'M1', 'Client timeout defaults')]:
+            value['roles'][role]['assessment'].update(conclusion='needs_more_evidence',
+                missing_context=[{'id': identifier, 'description': description}],
+                feedback=[dict(question, missing_context_reference=identifier)])
+        value['roles'][3]['assessment']['missing_context'] = [{'id': 'M1', 'description': 'Test run logs'}]
+        summary, vendor, client, suggestion_output = ci.review_outputs(value, 'example/repo', '1', HEAD)
+        self.assertIn('Developer, SRE', vendor[1]['body'])
+        self.assertIn('Missing evidence: Vendor API contract', vendor[1]['body'])
+        self.assertIn('Missing evidence: Client timeout defaults', client[1]['body'])
+        self.assertIn('Test run logs', summary[1]['body'])
+        self.assertNotIn('Missing evidence:', suggestion_output[1]['body'])
         value['roles'][0]['assessment']['conclusion'] = 'no_blocking_findings'
         with self.assertRaises(ValueError):
             ci.review_outputs(value, 'example/repo', '1', HEAD)
