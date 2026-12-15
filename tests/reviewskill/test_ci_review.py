@@ -51,17 +51,21 @@ def partial_report():
     return value
 
 
+def suggestion(path, line, title, side='head'):
+    return {'label': 'suggestion', 'blocking': False, 'merge_reason': None,
+            'title': title, 'path': path, 'line': line, 'side': side,
+            'explanation': 'Both new call sites duplicate the conversion.',
+            'requested_change': 'Use one conversion helper.', 'verification_needed': None}
+
+
 class CIReviewTests(unittest.TestCase):
     def test_partial_review_publishes_valid_feedback_and_identifies_failed_reviewers(self):
         value = partial_report()
         value['roles'][1]['assessment'] = {'summary': 'INVALID_RESPONSE_MUST_NOT_POST'}
         value['workflow_run_id'] = '123'
-        value['roles'][0]['assessment']['feedback'] = [{
-            'label': 'suggestion', 'blocking': False, 'merge_reason': None,
-            'title': 'Share the conversion', 'path': 'service.py', 'line': 2, 'side': 'head',
-            'explanation': 'Both new call sites duplicate the conversion.',
-            'requested_change': 'Use one conversion helper.', 'verification_needed': None}]
-        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD)
+        value['roles'][0]['assessment']['feedback'] = [suggestion('service.py', 2, 'Share the conversion')]
+        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD,
+                                    {'service.py': '@@ -1 +1,2 @@\n context\n+added'})
         self.assertEqual(len(outputs), 2)
         self.assertEqual(outputs[0][1]['event'], 'COMMENT')
         self.assertIn('Incomplete automated review', outputs[0][1]['body'])
@@ -73,12 +77,12 @@ class CIReviewTests(unittest.TestCase):
         self.assertNotIn('INVALID_RESPONSE_MUST_NOT_POST', json.dumps(outputs))
         for field in ['head_unchanged', 'comparison_unchanged', 'policy_unchanged']:
             with self.subTest(field=field), self.assertRaises(ValueError):
-                ci.review_outputs({**value, field: False}, 'example/repo', '1', HEAD)
+                ci.review_outputs({**value, field: False}, 'example/repo', '1', HEAD, {})
 
     def test_all_failed_reviewers_publish_only_an_incomplete_notice(self):
         value = partial_report()
         value['roles'] = [{**value['roles'][1], 'personality': role} for role in ci.runner.ROLES]
-        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD)
+        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD, {})
         self.assertEqual(len(outputs), 1)
         self.assertIn('0/5', outputs[0][1]['body'])
         self.assertIn('No valid reviewer assessments', outputs[0][1]['body'])
@@ -128,14 +132,14 @@ class CIReviewTests(unittest.TestCase):
         value['expected_roles'] = [*ci.runner.ROLES, 'maintainer']
         value['policy_rules'] = {'backports.adaptation-explained': 'Explain adaptations.'}
         value['maintainer_checks'] = [{'id': 'backport:1', 'status': 'adapted', 'candidate': HEAD}]
-        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD)
+        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD, {})
         self.assertEqual(len(outputs), 1)
         self.assertIn('| Maintainer | Changes recommended | 1 |', outputs[0][1]['body'])
         self.assertIn('**chore (blocking): Adaptation rationale is missing**', outputs[0][1]['body'])
         self.assertIn('/commit/'+HEAD, outputs[0][1]['body'])
         value['policy_unchanged'] = False
         with self.assertRaises(ValueError):
-            ci.review_outputs(value, 'example/repo', '1', HEAD)
+            ci.review_outputs(value, 'example/repo', '1', HEAD, {})
 
     def test_policy_drives_role_selection_and_policy_changes_invalidate_publication(self):
         for changed in [False, True]:
@@ -185,7 +189,8 @@ class CIReviewTests(unittest.TestCase):
             {**finding, 'mechanism': 'Another failure mechanism',
              'explanation': 'Another failure mechanism prevents validation.'}])
         original = copy.deepcopy(value)
-        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD)
+        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD,
+                                    {'src/change.py': '@@ -7 +12 @@ function\n-old\n+new'})
         self.assertEqual(value, original)
         tool, summary = outputs[0]
         self.assertEqual(tool, 'submit_pull_request_review')
@@ -208,6 +213,55 @@ class CIReviewTests(unittest.TestCase):
         self.assertIn('Another failure mechanism', outputs[2][1]['body'])
         self.assertTrue(all(v['pull_request_number'] == 1 for _, v in outputs))
 
+    def test_partial_review_keeps_six_inline_threads_and_a_gap_finding_in_the_summary(self):
+        robot = 'tests/robot/rbd-mapping-test/rbd_mapping_test.robot'
+        guide = 'docs/snap/how-to/mount-block-device.rst'
+        patches = {robot: '@@ -0,0 +1,33 @@\n' + '+step\n' * 33,
+                   guide: '@@ -9 +12 @@\n-old\n+new\n@@ -63 +73,3 @@\n+map\n context\n+unmap'}
+        value = partial_report()
+        targets = [(robot, 24), (guide, 29), (guide, 73), (guide, 75),
+                   (robot, 23), (robot, 23), (robot, 24)]
+        value['roles'][0]['assessment']['feedback'] = [
+            suggestion(path, line, f'Comment {i}') for i, (path, line) in enumerate(targets)]
+        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD, patches)
+        self.assertCountEqual([(v['path'], v['line'], v['side']) for _, v in outputs[1:]],
+                              [(guide, 73, 'RIGHT'), (guide, 75, 'RIGHT'),
+                               (robot, 23, 'RIGHT'), (robot, 23, 'RIGHT'),
+                               (robot, 24, 'RIGHT'), (robot, 24, 'RIGHT')])
+        self.assertIn('Incomplete automated review', outputs[0][1]['body'])
+        for path, line in targets:
+            self.assertIn(f'{path}:{line}]', outputs[0][1]['body'])
+
+    def test_inline_comments_require_the_exact_path_and_side_of_a_complete_hunk(self):
+        patches = {'service.py': ('@@ -5,4 +5,3 @@ convert\n same\n-old\n-older\n+new\n same\n'
+                                  '@@ -13 +12,0 @@\n-removed\n\\ No newline at end of file\n'
+                                  '@@ -18 +17,2 @@\n-old\n+truncated')}
+        value = complete_report()
+        value['roles'][0]['assessment']['feedback'] = [
+            suggestion('service.py', line, f'{side} {line}', side)
+            for side in ('base', 'head') for line in (5, 6, 7, 8, 12, 13, 17, 18)]
+        value['roles'][0]['assessment']['feedback'].append(suggestion('other.py', 6, 'Missing patch'))
+        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD, patches)
+        self.assertCountEqual([(v['side'], v['line']) for _, v in outputs[1:]],
+                              [('RIGHT', 5), ('RIGHT', 6), ('RIGHT', 7),
+                               ('LEFT', 6), ('LEFT', 7), ('LEFT', 13)])
+        self.assertIn('Missing patch', outputs[0][1]['body'])
+        self.assertIn('head 17', outputs[0][1]['body'])
+
+    def test_unverifiable_blocking_finding_still_determines_summary_verdict(self):
+        value = complete_report()
+        finding = {**suggestion('service.py', 2, 'Incorrect conversion'), 'label': 'issue',
+                   'blocking': True, 'merge_reason': 'Requests fail.'}
+        value['roles'][0]['assessment'].update(conclusion='request_changes', findings=[finding])
+        for patches in ({}, {'service.py': '@@ -1 +1,2 @@\n+truncated'},
+                        {'service.py': '@@ -8 +8 @@\n-old\n+new'}):
+            with self.subTest(patches=patches):
+                outputs = ci.review_outputs(value, 'example/repo', '1', HEAD, patches)
+                self.assertEqual([name for name, _ in outputs], ['submit_pull_request_review'])
+                self.assertIn('**Changes recommended.**', outputs[0][1]['body'])
+                self.assertIn('Incorrect conversion', outputs[0][1]['body'])
+                self.assertIn('/service.py#L2', outputs[0][1]['body'])
+
     def test_review_output_limits_keep_all_findings_in_the_summary(self):
         value = complete_report()
         value['roles'][0]['assessment']['findings'] = [
@@ -217,8 +271,10 @@ class CIReviewTests(unittest.TestCase):
              'label': 'issue', 'blocking': False, 'merge_reason': 'Minor impact; a follow-up can correct it.',
              'explanation': 'A minor failure.', 'requested_change': 'Correct this case.'}
             for i in range(12)]
-        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD)
-        self.assertEqual(len(outputs), 11)
+        patches = {'change.py': '@@ -1 +2,11 @@\n context\n' + '+new\n' * 10}
+        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD, patches)
+        self.assertEqual([v['line'] for _, v in outputs[1:]], list(range(2, 12)))
+        self.assertIn('Finding 0', outputs[0][1]['body'])
         self.assertIn('Finding 11', outputs[0][1]['body'])
 
     def test_questions_and_suggestions_publish_without_defect_fields(self):
@@ -234,7 +290,8 @@ class CIReviewTests(unittest.TestCase):
                       'title': 'Share the conversion', 'requested_change': 'Use one conversion helper.'}
         value['roles'][0]['assessment'].update(conclusion='needs_more_evidence',
             missing_context=['Vendor API contract'], feedback=[suggestion, question])
-        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD)
+        outputs = ci.review_outputs(value, 'example/repo', '1', HEAD,
+                                    {'service.py': '@@ -1 +1,2 @@\n+added\n context'})
         self.assertEqual(len(outputs), 3)
         self.assertEqual(outputs[0][1]['event'], 'COMMENT')
         self.assertIn('More evidence needed', outputs[0][1]['body'])
@@ -244,7 +301,7 @@ class CIReviewTests(unittest.TestCase):
         self.assertNotIn('Verification:', outputs[1][1]['body'])
         value['roles'][0]['assessment']['conclusion'] = 'no_blocking_findings'
         with self.assertRaises(ValueError):
-            ci.review_outputs(value, 'example/repo', '1', HEAD)
+            ci.review_outputs(value, 'example/repo', '1', HEAD, {})
 
     def test_review_output_rejects_incomplete_mismatched_and_duplicate_role_reports(self):
         for mutate in [lambda v: v.update(complete=False), lambda v: v.update(head_sha='b'*40),
@@ -255,7 +312,7 @@ class CIReviewTests(unittest.TestCase):
                        lambda v: v['roles'][0]['assessment'].update(head_sha='b'*40)]:
             value = complete_report(); mutate(value)
             with self.subTest(value=value), self.assertRaises(ValueError):
-                ci.review_outputs(value, 'example/repo', '1', HEAD)
+                ci.review_outputs(value, 'example/repo', '1', HEAD, {})
 
     def test_workflow_completion_requires_a_successful_review_and_submission(self):
         arguments = ['review', '--repository', 'example/repo', '--number', '1',
@@ -517,7 +574,8 @@ runpy.run_path(ci_path, run_name='__main__')
                 root = Path(tmp)
                 report = root / 'publish/review-report.json'
                 def review(url, out, **kwargs):
-                    self.assertEqual(kwargs, {'public_only': True, 'expected_head': HEAD, 'isolated': True, 'structured_output': True})
+                    self.assertEqual(kwargs, {'public_only': True, 'expected_head': HEAD, 'isolated': True,
+                                              'structured_output': True, 'review_patches': None})
                     self.assertNotIn('GH_TOKEN', os.environ)
                     self.assertNotIn('NODE_OPTIONS', os.environ)
                     self.assertNotIn('OPENCODE_CONFIG', os.environ)
