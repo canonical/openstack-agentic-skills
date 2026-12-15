@@ -14,7 +14,7 @@
       "blocking": {"type": "boolean"},
       "merge_reason": {"type": ["string", "null"], "minLength": 1},
       "explanation": {"type": "string", "minLength": 1},
-      "missing_context_reference": {"type": ["string", "null"], "minLength": 1}
+      "missing_context_reference": {"type": ["string", "null"], "pattern": "^M[1-9][0-9]*$"}
     },
     "required": ["rule_id", "check_ids", "summary", "recommendation", "label",
                  "blocking", "merge_reason", "explanation", "missing_context_reference"]

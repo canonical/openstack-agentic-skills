@@ -23,7 +23,8 @@ from jsonschema import Draft202012Validator, ValidationError
 from pr_evidence import ReviewRefused, comparison, metadata, prepare, recheck_policy, policy_metadata
 from personality_registry import registry, default_roles, role_model
 from opencode_server import private_server, verify_local_provider, verify_hosted_route
-from assessment import check_evidence_refs, validate_review_comments, comment_title, comment_discussion
+from assessment import (check_evidence_refs, validate_review_comments, comment_title,
+                        comment_discussion, evidence_gaps, unreferenced_gaps)
 from evidence_version import version_identity, version_lines, finding_link
 from lifecycle import STOP, check_stop, request_stop
 
@@ -521,13 +522,19 @@ def render_comment(packet, results, artifact_dir=None, config=None):
             continue
         value = read(Path(result["artifact_dir"]) / "assessment.json")
         lines.append(f"- **{title} — {result['actual_model']}: {value['conclusion']}.** {value['summary']}")
+        gaps = evidence_gaps(value)
+        for description in unreferenced_gaps(value, gaps):
+            lines.append('  - Missing evidence: ' + description)
         for finding in [*value.get("findings", []), *value.get('feedback', [])]:
             link = finding_link(packet, finding)
+            gap = gaps.get(finding.get('missing_context_reference'))
             lines += [f"  - [{finding['path']}:{finding['line']}]({link}): {comment_title(finding)}",
-                      '', '    ' + comment_discussion(finding).replace('\n', '\n    '), '']
+                      '', '    ' + comment_discussion(finding, gap=gap).replace('\n', '\n    '), '']
         for finding in value.get('policy_findings', []):
+            gap = gaps.get(finding['missing_context_reference'])
+            discussion = comment_discussion(finding, 'recommendation', gap=gap)
             lines += [f"  - {comment_title(finding, finding['summary'])} (`{finding['rule_id']}`)",
-                      '', '    ' + comment_discussion(finding, 'recommendation').replace('\n', '\n    '),
+                      '', '    ' + discussion.replace('\n', '\n    '),
                       '    Checks: ' + ', '.join(finding['check_ids']), '']
     lines += ["", "Verification boundary: model inspection of the supplied pinned diff/source packet only. "
               "The runner did not execute PR tests, reproduce defects, or validate a live deployment. "

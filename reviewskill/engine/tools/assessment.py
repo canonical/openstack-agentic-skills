@@ -1,4 +1,5 @@
 """Validate model evidence references without importing evaluation data."""
+import re
 
 
 def check_evidence_refs(value, valid):
@@ -12,8 +13,27 @@ def check_evidence_refs(value, valid):
             check_evidence_refs(item, valid)
 
 
+def evidence_gaps(value):
+    """Index evidence gaps within one assessment, including gaps without questions."""
+    gaps = {}
+    for gap in value.get('missing_context', []):
+        if not isinstance(gap, dict):
+            raise ValueError('Evidence gaps require an ID and description')
+        identifier = gap.get('id')
+        description = gap.get('description')
+        if not isinstance(identifier, str) or not re.fullmatch(r'M[1-9][0-9]*', identifier):
+            raise ValueError('Invalid evidence gap ID')
+        if identifier in gaps:
+            raise ValueError('Duplicate evidence gap ID')
+        if not isinstance(description, str) or not description.strip():
+            raise ValueError('Evidence gaps require a nonblank description')
+        gaps[identifier] = description
+    return gaps
+
+
 def validate_review_comments(value):
-    """Keep comment intent, evidence requirements and merge advice consistent."""
+    """Validate comment metadata and return the assessment's gap descriptions by ID."""
+    gaps = evidence_gaps(value)
     groups = [('findings', {'issue'}), ('feedback', {'suggestion', 'question'}),
               ('policy_findings', {'chore', 'question'})]
     comments = []
@@ -37,7 +57,7 @@ def validate_review_comments(value):
                 raise ValueError('Comments require an explanation and requested action')
             if comment['label'] == 'question':
                 reference = comment.get('missing_context_reference')
-                if not reference or reference not in value.get('missing_context', []):
+                if not isinstance(reference, str) or reference not in gaps:
                     raise ValueError('Questions must identify a declared evidence gap')
             elif comment.get('missing_context_reference') is not None:
                 raise ValueError('Only questions reference missing context')
@@ -48,8 +68,20 @@ def validate_review_comments(value):
         raise ValueError('Blocking comments contradict the conclusion')
     if conclusion == 'request_changes' and not any(c['label'] != 'question' for c in blocking):
         raise ValueError('Changes recommended requires a supported blocking issue or requirement')
-    if conclusion == 'needs_more_evidence' and not value.get('missing_context'):
+    if conclusion == 'needs_more_evidence' and not gaps:
         raise ValueError('More evidence needed requires a declared evidence gap')
+    return gaps
+
+
+def unreferenced_gaps(value, gaps):
+    """Include standalone gaps in reports without repeating those shown with questions."""
+    if gaps:
+        referenced = {comment['missing_context_reference']
+                      for group in ('feedback', 'policy_findings')
+                      for comment in value.get(group, []) if comment['label'] == 'question'}
+        for identifier, description in gaps.items():
+            if identifier not in referenced:
+                yield description
 
 
 def comment_title(comment, subject=None):
@@ -57,8 +89,10 @@ def comment_title(comment, subject=None):
     return f"{comment['label']} ({status}): {subject or comment['title']}"
 
 
-def comment_discussion(comment, action='requested_change'):
+def comment_discussion(comment, action='requested_change', *, gap=None):
     lines = [comment['explanation'], '', comment[action]]
+    if gap is not None:
+        lines += ['', 'Missing evidence: ' + gap]
     if comment.get('merge_reason'):
         advice = 'Blocking reason' if comment['blocking'] else 'Deferral reason'
         lines += ['', advice + ': ' + comment['merge_reason']]
