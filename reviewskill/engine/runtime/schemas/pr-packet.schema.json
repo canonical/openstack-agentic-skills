@@ -84,6 +84,10 @@
             "type": "string",
             "minLength": 1
           },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
           "head": {
             "anyOf": [
               {
@@ -142,6 +146,27 @@
       }
     },
     "excluded_files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "path",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "omitted_context": {
       "type": "array",
       "items": {
         "type": "object",

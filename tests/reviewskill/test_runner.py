@@ -333,6 +333,145 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(pr_evidence.imported_context(files, {'service/helper.py','service/__init__.py','other.py'}),
                          {'service/helper.py','service/__init__.py'})
 
+    def test_import_context_still_skips_tests_and_relative_imports(self):
+        files = [{'path': 'tests/test_app.py', 'head': {'content': 'import service.helper\n'}},
+                 {'path': 'app.py', 'head': {'content': 'from . import other\nfrom .service import helper\n'}},
+                 {'path': 'gone.py', 'head': None}]
+        self.assertEqual(pr_evidence.imported_context(files, {'service/helper.py', 'other.py'}), set())
+
+    def test_robot_context_follows_resources_and_their_libraries(self):
+        suite = ('*** Settings ***\nDocumentation    Fixture.\n'
+                 'Resource        ../resources/harness.resource\nLibrary    OperatingSystem\n'
+                 '\n*** Keywords ***\nResource    ../resources/not_a_setting.resource\n')
+        resource = ('*** Settings ***\nLibrary         harness.py\nLibrary    Collections\n'
+                    'Resource    second_hop.resource\n')
+        blobs = {'tests/robot/resources/harness.resource': resource,
+                 'tests/robot/resources/harness.py': 'class harness: pass\n',
+                 'tests/robot/resources/second_hop.resource': '*** Settings ***\nLibrary    deep.py\n',
+                 'tests/robot/resources/not_a_setting.resource': '', 'tests/robot/resources/deep.py': ''}
+        files = [{'path': 'tests/robot/suite/suite.robot', 'head': {'content': suite}}]
+        self.assertEqual(pr_evidence.robot_context(files, set(blobs), blobs.get), {
+            'tests/robot/resources/harness.resource':
+                'Robot Framework Resource imported by tests/robot/suite/suite.robot',
+            'tests/robot/resources/harness.py':
+                'Robot Framework Library imported by tests/robot/resources/harness.resource'})
+
+    def test_robot_context_resolves_relative_nested_and_curdir_paths(self):
+        suite = ('*** Setting ***\nResource    nested/local.resource\n'
+                 'Resource    ${CURDIR}/../shared/common.resource\n'
+                 '| Resource | piped.resource |\n'
+                 'Resource    ../../../outside.resource\nResource    ${ROOT}/variable.resource\n'
+                 'Resource    missing.resource\n')
+        tree = {'robot/suites/nested/local.resource', 'robot/shared/common.resource',
+                'robot/suites/piped.resource', 'outside.resource', 'variable.resource'}
+        files = [{'path': 'robot/suites/suite.robot', 'head': {'content': suite}}]
+        self.assertEqual(list(pr_evidence.robot_context(files, tree, {}.get)),
+                         ['robot/suites/nested/local.resource', 'robot/shared/common.resource',
+                          'robot/suites/piped.resource'])
+
+    def test_robot_library_given_as_path_or_module_name(self):
+        suite = ('*** Settings ***\nLibrary    helpers/keywords.py\nLibrary    lib.module\n'
+                 'Library    lib.classes.Keywords    WITH NAME    K\nLibrary    Collections\n')
+        tree = {'robot/helpers/keywords.py', 'robot/lib/module.py', 'robot/lib/classes.py', 'collections.py'}
+        files = [{'path': 'robot/suite.robot', 'head': {'content': suite}}]
+        self.assertEqual(list(pr_evidence.robot_context(files, tree, {}.get)),
+                         ['robot/helpers/keywords.py', 'robot/lib/module.py', 'robot/lib/classes.py'])
+
+    def test_go_context_includes_unchanged_files_of_the_same_package(self):
+        blobs = {'pkg/store/helper.go': '// Copyright fixture\n\n// Package store keeps state.\npackage store\n',
+                 'pkg/store/helper_test.go': 'package store\n',
+                 'pkg/store/doc.go': 'package other\n',
+                 'pkg/store/sub/deep.go': 'package store\n',
+                 'pkg/cache/cache.go': 'package store\n',
+                 'pkg/store/changed.go': 'package store\n'}
+        files = [{'path': 'pkg/store/store.go', 'head': {'content': '/* package fake */\npackage store\n'}},
+                 {'path': 'pkg/store/changed.go', 'head': {'content': 'package store\n'}},
+                 {'path': 'pkg/cache/cache_test.go', 'head': {'content': 'package store\n'}}]
+        tree = set(blobs) | {'pkg/store/store.go'}
+        self.assertEqual(pr_evidence.go_package_context(files, tree, blobs.get), {
+            'pkg/store/helper.go': 'unchanged file in the same Go package as pkg/store/store.go'})
+
+    def test_context_budget_caps_files_and_bytes_and_records_omissions(self):
+        blobs = {'a.go': 'x' * 40, 'b.go': 'x' * 70, 'c.go': 'x' * 30, 'd.go': 'x' * 10}
+        found = {path: 'reason ' + path for path in blobs}
+        with patch.object(pr_evidence, 'CONTEXT_BYTE_LIMIT', 100), \
+                patch.object(pr_evidence, 'CONTEXT_FILE_LIMIT', 2):
+            kept, omitted = pr_evidence.budgeted(found, blobs.get, 'Go')
+        self.assertEqual(kept, {'a.go': 'reason a.go', 'c.go': 'reason c.go'})
+        self.assertEqual(omitted, {
+            'b.go': 'reason b.go; omitted by the Go context budget (2 files, 100 bytes)',
+            'd.go': 'reason d.go; omitted by the Go context budget (2 files, 100 bytes)'})
+
+    def test_microceph_shaped_pr_includes_unchanged_resource_and_python_harness(self):
+        env = {**os.environ, 'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_SYSTEM': os.devnull,
+               'GIT_AUTHOR_NAME': 'Fixture', 'GIT_AUTHOR_EMAIL': 'fixture@example.invalid',
+               'GIT_COMMITTER_NAME': 'Fixture', 'GIT_COMMITTER_EMAIL': 'fixture@example.invalid'}
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)/'microceph'
+            def run(*args):
+                return subprocess.run(['git', '-c', 'commit.gpgsign=false', '-C', str(repo), *args],
+                                      env=env, check=True, capture_output=True, text=True).stdout.strip()
+            def commit(files):
+                for name, text in files.items():
+                    (repo/name).parent.mkdir(parents=True, exist_ok=True)
+                    (repo/name).write_text(text)
+                run('add', '.'); run('commit', '-m', 'Fixture')
+                return run('rev-parse', 'HEAD')
+            repo.mkdir(); run('init', '-b', 'main')
+            base = commit({
+                'tests/robot/resources/microceph_harness.resource':
+                    '*** Settings ***\nLibrary         OperatingSystem\nLibrary         microceph_harness.py\n'
+                    '\n*** Keywords ***\nInstall And Bootstrap MicroCeph\n'
+                    '    Install MicroCeph From Local Snap\n',
+                'tests/robot/resources/microceph_harness.py':
+                    'SNAP_INTERFACES = ("hardware-observe",)\n\nclass microceph_harness:\n'
+                    '    def install_microceph_from_local_snap(self):\n'
+                    '        return ["snap connect microceph:" + i for i in SNAP_INTERFACES]\n',
+                'tests/robot/resources/replication.resource': '*** Settings ***\nLibrary    replication.py\n',
+                'tests/robot/resources/replication.py': 'class replication: pass\n'})
+            head = commit({'tests/robot/rbd-mapping-test/rbd_mapping_test.robot':
+                           '*** Settings ***\nResource        ../resources/microceph_harness.resource\n'
+                           '\n*** Keywords ***\nSet Up RBD Cluster\n    Install And Bootstrap MicroCeph\n'})
+            run('update-ref', 'refs/pull/1/head', head)
+            info = {'title': 'Fixture', 'base': {'sha': base, 'ref': 'main', 'repo': {'private': False}},
+                    'head': {'sha': head, 'repo': {'private': False}}}
+            original_git = pr_evidence.git
+            def git(target, *args):
+                args = [str(repo) if a == 'https://github.com/example/repo.git' else a for a in args]
+                return original_git(target, *args)
+            for limit, kept in [(None, ['tests/robot/resources/microceph_harness.py',
+                                        'tests/robot/resources/microceph_harness.resource']),
+                                (1, ['tests/robot/resources/microceph_harness.resource'])]:
+                budget = patch.object(pr_evidence, 'CONTEXT_FILE_LIMIT', limit) if limit else nullcontext()
+                with self.subTest(file_limit=limit), budget, \
+                        patch.object(pr_evidence, 'git', side_effect=git), \
+                        patch.object(pr_evidence, 'github', return_value={'merge_base_commit': {'sha': base}}):
+                    out = Path(tmp)/f'snapshot-{limit}'
+                    packet = pr_evidence.prepare('https://github.com/example/repo/pull/1', out, info=info)
+                    metadata = json.loads((out/'metadata.json').read_text())
+                    self.assertEqual([entry['path'] for entry in packet['files']],
+                                     ['tests/robot/rbd-mapping-test/rbd_mapping_test.robot'])
+                    self.assertEqual([entry['path'] for entry in packet['context']], kept)
+                    self.assertEqual(metadata['context_files'], kept)
+                    reasons = {entry['path']: entry['reason'] for entry in packet['context']}
+                    self.assertEqual(reasons['tests/robot/resources/microceph_harness.resource'],
+                                     'Robot Framework Resource imported by '
+                                     'tests/robot/rbd-mapping-test/rbd_mapping_test.robot')
+                    if limit is None:
+                        self.assertIn('hardware-observe', packet['context'][0]['head']['content'])
+                        self.assertEqual(packet['omitted_context'], [])
+                    else:
+                        self.assertEqual(packet['omitted_context'], [{
+                            'path': 'tests/robot/resources/microceph_harness.py',
+                            'reason': 'Robot Framework Library imported by '
+                                      'tests/robot/resources/microceph_harness.resource; omitted by the '
+                                      'Robot Framework context budget (1 files, 200000 bytes)'}])
+                    self.assertEqual(metadata['omitted_context'],
+                                     [entry['path'] for entry in packet['omitted_context']])
+                    schema = json.loads((ENGINE_ROOT / 'runtime/schemas/pr-packet.schema.json').read_text())
+                    from jsonschema import Draft202012Validator
+                    Draft202012Validator(schema).validate(packet)
+
     def test_generated_file_patterns(self):
         for path in ('uv.lock', 'poetry.lock', 'Cargo.lock', 'yarn.lock', 'Pipfile.lock',
                      'pnpm-lock.yaml', 'package-lock.json', 'npm-shrinkwrap.json',

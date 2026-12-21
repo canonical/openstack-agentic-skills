@@ -1,9 +1,11 @@
 """Read-only, exact-revision GitHub PR snapshots. Never check out or execute PR code."""
 import ast
 import fnmatch
+import functools
 import hashlib
 import json
 import os
+import posixpath
 import re
 import subprocess
 import urllib.request
@@ -28,6 +30,13 @@ GENERATED_FILE_PATTERNS = (
     "package-lock.json",
     "pnpm-lock.yaml",
 )
+
+# Budget for each non-Python context lookup (Robot Framework, Go). A large Go
+# package must not push the packet past max_bytes and refuse the whole review;
+# files that do not fit are listed in omitted_context so reviewers see the gap.
+CONTEXT_FILE_LIMIT = 20
+CONTEXT_BYTE_LIMIT = 200_000
+GO_PACKAGE = re.compile(r"^package\s+(\w+)", re.MULTILINE)
 
 
 def is_generated_file(path):
@@ -117,9 +126,8 @@ def read_blob(repo, revision, path):
             "sha256": hashlib.sha256(data).hexdigest()}
 
 
-def imported_context(files, tree):
-    """Resolve one-hop Python imports using tracked paths, without importing code."""
-    wanted = set()
+def python_modules(tree):
+    """Map every dotted-name suffix of each tracked Python file to its paths."""
     modules = {}
     for path in tree:
         if path.endswith(".py"):
@@ -128,6 +136,13 @@ def imported_context(files, tree):
                 bits = bits[:-1]
             for i in range(len(bits)):
                 modules.setdefault(".".join(bits[i:]), set()).add(path)
+    return modules
+
+
+def imported_context(files, tree):
+    """Resolve one-hop Python imports using tracked paths, without importing code."""
+    wanted = set()
+    modules = python_modules(tree)
     for entry in files:
         if not entry["path"].endswith(".py") or "/tests/" in "/" + entry["path"]:
             continue
@@ -147,6 +162,95 @@ def imported_context(files, tree):
         except (SyntaxError, RecursionError):
             continue
     return wanted
+
+
+def robot_imports(text):
+    """Yield (setting, value) for Resource and Library rows of Robot Settings sections."""
+    section = None
+    for line in text.splitlines():
+        if line.startswith("*"):
+            section = line.strip("* \t").lower()
+        elif section in ("settings", "setting"):
+            if line.startswith("|"):
+                cells = [cell.strip() for cell in line.strip(" |").split(" | ")]
+            else:
+                cells = re.split(r"\t| {2,}", line.strip())
+            if len(cells) > 1 and cells[0].title() in ("Resource", "Library"):
+                yield cells[0].title(), cells[1]
+
+
+def robot_targets(source, setting, value, tree, modules):
+    """Resolve one Robot import to tracked paths; variables other than ${CURDIR} are skipped."""
+    value = value.removeprefix("${CURDIR}/")
+    if "${" in value:
+        return []
+    if setting == "Library" and "/" not in value and not value.endswith(".py"):
+        # A module name, or module.ClassName, resolved like a Python import.
+        names = (value, value.rpartition(".")[0])
+        return sorted(set().union(*(modules.get(name, ()) for name in names)))
+    path = posixpath.normpath(posixpath.join(posixpath.dirname(source), value))
+    return [path] if path in tree else []
+
+
+def robot_context(files, tree, read):
+    """Resolve Resource and Library imports of changed Robot files, then each Resource's Libraries."""
+    modules = python_modules(tree)
+    changed = {entry["path"] for entry in files}
+    wanted = {}
+
+    def follow(source, text, settings):
+        for setting, value in robot_imports(text):
+            if setting in settings:
+                for path in robot_targets(source, setting, value, tree, modules):
+                    if path not in changed:
+                        wanted.setdefault(path, f"Robot Framework {setting} imported by {source}")
+
+    # Robot suites normally live under tests/, so unlike Python imports they are not skipped.
+    for entry in files:
+        text = (entry.get("head") or {}).get("content")
+        if entry["path"].endswith((".robot", ".resource")) and text is not None:
+            follow(entry["path"], text, ("Resource", "Library"))
+    for path in [path for path in wanted if not path.endswith(".py")]:
+        follow(path, read(path) or "", ("Library",))
+    return wanted
+
+
+def go_package(text):
+    """Return the package clause name of Go source, or None."""
+    match = GO_PACKAGE.search(text or "")
+    return match.group(1) if match else None
+
+
+def go_package_context(files, tree, read):
+    """Add unchanged non-test Go files sharing a changed Go file's directory and package clause."""
+    changed = {entry["path"] for entry in files}
+    wanted = {}
+    for entry in files:
+        path = entry["path"]
+        package = go_package((entry.get("head") or {}).get("content"))
+        if not path.endswith(".go") or path.endswith("_test.go") or package is None:
+            continue
+        for candidate in sorted(tree):
+            if (candidate.endswith(".go") and not candidate.endswith("_test.go")
+                    and candidate not in changed and candidate not in wanted
+                    and posixpath.dirname(candidate) == posixpath.dirname(path)
+                    and go_package(read(candidate)) == package):
+                wanted[candidate] = f"unchanged file in the same Go package as {path}"
+    return wanted
+
+
+def budgeted(found, read, label):
+    """Split found context, in order, into files within the lookup budget and omitted files."""
+    kept, omitted, used = {}, {}, 0
+    for path, reason in found.items():
+        size = len((read(path) or "").encode())
+        if len(kept) < CONTEXT_FILE_LIMIT and used + size <= CONTEXT_BYTE_LIMIT:
+            kept[path] = reason
+            used += size
+        else:
+            omitted[path] = (f"{reason}; omitted by the {label} context budget "
+                             f"({CONTEXT_FILE_LIMIT} files, {CONTEXT_BYTE_LIMIT} bytes)")
+    return kept, omitted
 
 
 def prepare(url, out, context=(), max_bytes=2_000_000, info=None, include_maintenance=False):
@@ -181,13 +285,29 @@ def prepare(url, out, context=(), max_bytes=2_000_000, info=None, include_mainte
     for path in context:
         if path not in tree:
             raise ValueError("Context must be an exact tracked HEAD path: " + path)
-    extra = (imported_context(files, tree) | set(context)) - set(paths)
+    head_blob = functools.cache(lambda path: read_blob(bare, head, path))
+
+    def head_text(path):
+        return (head_blob(path) or {}).get("content")
+
+    reasons = {path: "explicitly selected context" for path in context}
+    for path in sorted(imported_context(files, tree)):
+        reasons.setdefault(path, "one-hop Python import of a changed file")
+    omitted = {}
+    for label, lookup in (("Robot Framework", robot_context), ("Go", go_package_context)):
+        kept, dropped = budgeted(lookup(files, tree, head_text), head_text, label)
+        for path, reason in kept.items():
+            reasons.setdefault(path, reason)
+        omitted.update(dropped)
+    extra = sorted(set(reasons) - set(paths))
+    omitted = {path: reason for path, reason in sorted(omitted.items()) if path not in reasons}
     packet = {"visibility": visibility(info), "task": "pr-review", "url": url, "title": info["title"],
               "author_description": info.get("body") or "", "base_sha": base,
               "merge_base_sha": merge_base, "head_sha": head, "files": files,
               "excluded_files": [{"path": path, "reason": "generated lockfile; diff only"}
                                  for path in excluded],
-              "context": [{"path": path, "head": read_blob(bare, head, path)} for path in sorted(extra)],
+              "context": [{"path": path, "reason": reasons[path], "head": head_blob(path)} for path in extra],
+              "omitted_context": [{"path": path, "reason": reason} for path, reason in omitted.items()],
               "diff": git(bare, "diff", "--no-ext-diff", "--no-textconv", "--no-renames",
                           "--no-color", merge_base, head).decode("utf-8", errors="replace")}
     packet['base_ref'] = info.get('base', {}).get('ref', '')
@@ -205,7 +325,8 @@ def prepare(url, out, context=(), max_bytes=2_000_000, info=None, include_mainte
     write_private(out / "packet.json", encoded)
     write_private(out / "metadata.json", json.dumps({"url": url, "head": head, "base": base,
         "merge_base": merge_base, "packet_sha256": hashlib.sha256(encoded).hexdigest(),
-        "changed_files": paths, "excluded_files": excluded, "context_files": sorted(extra)}, indent=2))
+        "changed_files": paths, "excluded_files": excluded, "context_files": extra,
+        "omitted_context": list(omitted)}, indent=2))
     return packet
 
 
