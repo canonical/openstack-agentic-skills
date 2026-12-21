@@ -7,8 +7,13 @@ comes from the pinned revisions, not the user's live checkout. Author intent is
 not evidence that the implementation meets it.
 
 Review every changed file. HEAD and base content are provided for changed text
-files, plus one-hop statically resolved Python imports and explicitly selected
-context. Missing/deleted or binary content is marked; do not invent its behavior.
+files. Each context entry gives an unchanged file's HEAD content and the reason
+it was included: a one-hop statically resolved Python import, a Robot Framework
+Resource or Library import (and the Libraries of an imported Resource), a file
+in a changed Go file's package, or explicitly selected context. Files found but
+left out by the context budget are listed in omitted_context; report the ones
+you need in missing_context. Missing/deleted or binary content is marked; do not
+invent its behavior.
 Machine-generated lockfiles (uv.lock, package-lock.json, go.sum and similar) are
 listed in excluded_files and appear only in the diff: assess their dependency
 changes from the diff, and report concerns about them in missing_context or the
